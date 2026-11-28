@@ -45,7 +45,7 @@ disponibili su macOS.
 3. Consulta l’appunto nell’archivio; correggi creator o descrizione se necessario.
 4. Configura il vault e premi **Invia a Obsidian**, oppure abilita l’invio automatico.
 
-In coda, usa **Pausa** per fermare un’analisi già avviata. La voce rimane
+Nell’Archivio o in Coda, usa **Pausa** per fermare un’analisi già avviata. La voce rimane
 in pausa anche se chiudi l’app. Con **Riprendi** torna in coda e ricomincia
 dall’inizio con il contenuto già scaricato, se disponibile. Il risultato
 precedente di un’eventuale rielaborazione resta consultabile.

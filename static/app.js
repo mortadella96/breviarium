@@ -73,6 +73,7 @@ const failureHints = {
 };
 const modeName = value => value === 'deep' ? 'Approfondita' : 'Rapida';
 const descriptionJobs = new Set();
+const pendingJobActions = new Set();
 const processingStates = ['queued', 'running', 'pausing'];
 const pausedStates = ['pausing', 'paused'];
 
@@ -229,6 +230,26 @@ function renderLists() {
   }));
 }
 
+const archiveActions = {
+  running: ['pause', 'Pausa'],
+  paused: ['resume', 'Riprendi'],
+  failed: ['retry', 'Riprova'],
+  interrupted: ['retry', 'Riprova'],
+  completed: ['retry', 'Rielabora'],
+  review: ['retry', 'Rielabora']
+};
+
+function archiveRow(item) {
+  const action = archiveActions[item.status];
+  if (!action) return itemRow(item);
+  const [command, label] = action;
+  return `<div class="archive-entry">
+    ${itemRow(item)}
+    <button type="button" class="button secondary archive-action" data-job-id="${esc(item.id)}"
+      data-job-action="${command}" aria-label="${label} ${esc(item.title)}">${label}</button>
+  </div>`;
+}
+
 function renderArchive() {
   const query = $('#search').value.toLowerCase().trim(),
     filter = $('#status-filter').value;
@@ -237,21 +258,27 @@ function renderArchive() {
       .includes(query);
     return match && (filter === 'all' || i.status === filter || (filter === 'active' && processingStates.includes(i.status)) || (filter === 'problem' && ['failed', 'interrupted', 'waiting_login'].includes(i.status)));
   });
-  $('#archive-items').innerHTML = items.length ? items.map(itemRow).join('') : empty(query ?
+  const archive = $('#archive-items');
+  archive.innerHTML = items.length ? items.map(archiveRow).join('') : empty(query ?
     'Nessuna analisi trovata.' : 'Il tuo archivio è ancora vuoto.', query ?
     'Prova un altro titolo, creator o argomento.' : 'Aggiungi un video per iniziare.');
-  wireItems($('#archive-items'));
+  wireItems(archive);
+  wireJobControls(archive);
 }
 
 function wireJobControls(root) {
   const messages = {
     pause: 'Pausa richiesta.',
     resume: 'Analisi rimessa in coda.',
+    retry: 'Analisi rimessa in coda.',
     cancel: 'Interruzione richiesta.'
   };
   root.querySelectorAll('[data-job-action]').forEach(button => {
+    const {jobAction, jobId} = button.dataset;
+    button.disabled = pendingJobActions.has(jobId);
     button.addEventListener('click', async () => {
-      const {jobAction, jobId} = button.dataset;
+      if (pendingJobActions.has(jobId)) return;
+      pendingJobActions.add(jobId);
       button.disabled = true;
       try {
         await api('/api/items/' + encodeURIComponent(jobId) + '/' + jobAction, {});
@@ -260,7 +287,10 @@ function wireJobControls(root) {
       } catch (error) {
         toast(error.message);
       } finally {
-        button.disabled = false;
+        pendingJobActions.delete(jobId);
+        document.querySelectorAll('[data-job-action]').forEach(control => {
+          if (control.dataset.jobId === jobId) control.disabled = false;
+        });
       }
     });
   });

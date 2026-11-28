@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.4 — 2026-11-28
+
+- Metti in pausa, riprendi o rielabora un’analisi direttamente dall’Archivio.
+
 ## 0.10.3 — 2026-11-28
 
 - Su Windows, rinominando una nota Obsidian, i collegamenti Markdown restano relativi al vault.

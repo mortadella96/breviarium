@@ -114,6 +114,12 @@ select { appearance: auto; }
 .item-list { display: flex; flex-direction: column; gap: 9px; }
 .item-row { display: flex; width: 100%; align-items: center; gap: 16px; border: 1px solid var(--line); border-radius: 8px; padding: 14px 17px; background: #1d1d1d; text-align: left; }
 .item-row:hover { background: #272727; border-color: #5e5e5e; }
+.archive-entry { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.archive-action { white-space: nowrap; }
+@media (max-width: 520px) {
+  .archive-entry { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .archive-action { justify-self: end; }
+}
 .item-symbol { display: grid; place-items: center; width: 39px; height: 48px; border-radius: 4px; background: #353535; color: #bebebe; overflow: hidden; flex-shrink: 0; }
 .item-symbol img { width: 100%; height: 100%; object-fit: cover; }
 .item-info { min-width: 0; flex: 1; }
