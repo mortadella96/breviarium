@@ -3,7 +3,6 @@
 import hashlib
 import json
 import os
-import posixpath
 import re
 import shutil
 import tempfile
@@ -252,7 +251,7 @@ def retitle_links(body, referring, old, new, vault, unique_stem):
         relative_origin = vault if decoded.startswith("/") else referring.parent
         if path_key((relative_origin / decoded.lstrip("/")).resolve()) != path_key(old):
             return match[0]
-        path = posixpath.relpath(new, relative_origin)
+        path = Path(os.path.relpath(new, relative_origin)).as_posix()
         return (match["open"] or "") + ("/" if decoded.startswith("/") else "") + quote(path)
 
     chunks = MARKDOWN_CODE.split(body)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.10.3 — 2026-11-28
+
+- Su Windows, rinominando una nota Obsidian, i collegamenti Markdown restano relativi al vault.
+
 ## 0.10.2 — 2026-11-28
 
 - Aggiunti i dati dei fusi orari richiesti da Python su Windows.

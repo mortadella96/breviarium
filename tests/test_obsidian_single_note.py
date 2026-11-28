@@ -16,6 +16,7 @@ from breviarium.store import Store
 class SingleNoteTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
         self.vault = self.root / "vault"
         self.vault.mkdir()
@@ -37,9 +38,6 @@ class SingleNoteTests(unittest.TestCase):
                 "frames": [],
             },
         }
-
-    def tearDown(self):
-        self.temp.cleanup()
 
     def legacy(self):
         new = Path(export(self.item, self.data, self.vault))
