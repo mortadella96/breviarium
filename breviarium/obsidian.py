@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import tempfile
+import time
 import threading
 import unicodedata
 from pathlib import Path
@@ -125,9 +126,17 @@ def atomic_write(path, text):
             output.write(text)
             output.flush()
             os.fsync(output.fileno())
-        if path.is_symlink():
-            raise ValueError("La destinazione è cambiata durante il salvataggio.")
-        os.replace(name, path)
+        for delay in (0.01, 0.02, 0.04, 0.08, 0.16, 0):
+            if path.is_symlink():
+                raise ValueError("La destinazione è cambiata durante il salvataggio.")
+            try:
+                os.replace(name, path)
+                break
+            except PermissionError as error:
+                # Windows can temporarily deny replacement when a file is in use.
+                if not delay or getattr(error, "winerror", None) not in (5, 32, 33):
+                    raise
+                time.sleep(delay)
     finally:
         Path(name).unlink(missing_ok=True)
 

@@ -49,6 +49,8 @@ Nell’Archivio o in Coda, usa **Pausa** per fermare un’analisi già avviata. 
 in pausa anche se chiudi l’app. Con **Riprendi** torna in coda e ricomincia
 dall’inizio con il contenuto già scaricato, se disponibile. Il risultato
 precedente di un’eventuale rielaborazione resta consultabile.
+Apri la nota per usare **Rielabora**. Se la nota ha un link al post, puoi
+selezionare **Apri video originale**.
 
 **Rapida** usa il riconoscimento vocale diretto e la lettura adattiva delle immagini.
 Entrambe le modalità leggono le scritte e confrontano la trascrizione con i

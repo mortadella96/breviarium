@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.5 — 2026-11-28
+
+- Nell’Archivio compaiono solo Pausa per le analisi in corso e Riprendi per quelle in pausa.
+- La nota mostra il pulsante Apri video originale quando è disponibile il link del post.
+- Su Windows, il salvataggio attende brevemente se un altro processo sta usando il file.
+
 ## 0.10.4 — 2026-11-28
 
 - Metti in pausa, riprendi o rielabora un’analisi direttamente dall’Archivio.

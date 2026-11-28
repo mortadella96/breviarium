@@ -232,11 +232,7 @@ function renderLists() {
 
 const archiveActions = {
   running: ['pause', 'Pausa'],
-  paused: ['resume', 'Riprendi'],
-  failed: ['retry', 'Riprova'],
-  interrupted: ['retry', 'Riprova'],
-  completed: ['retry', 'Rielabora'],
-  review: ['retry', 'Rielabora']
+  paused: ['resume', 'Riprendi']
 };
 
 function archiveRow(item) {
@@ -270,7 +266,6 @@ function wireJobControls(root) {
   const messages = {
     pause: 'Pausa richiesta.',
     resume: 'Analisi rimessa in coda.',
-    retry: 'Analisi rimessa in coda.',
     cancel: 'Interruzione richiesta.'
   };
   root.querySelectorAll('[data-job-action]').forEach(button => {
@@ -602,8 +597,11 @@ async function showDetail(id) {
   const dateLabel = item.analyzed_at
     ? 'Analizzato il ' + analysisDate.format(new Date(item.analyzed_at))
     : 'Aggiunto il ' + date(item.created_at);
+  const videoUrl = item.source_url || '';
   let html =
-    `<div class="detail-top"><span class="eyebrow">${item.source_kind==='link'?'DA '+platformName(item).toUpperCase():'DA UN FILE VIDEO'}</span><span class="status ${esc(item.status)}">${esc(labels[item.status])}</span></div><h1 class="detail-title">${title}</h1><div class="detail-meta"><span>${esc(item.creator||'Creator non indicato')}</span><span>${esc(dateLabel)}</span><span>${modeName(item.analysis_mode)}</span>${item.source_url?`<a class="mini-link" href="${esc(item.source_url)}" target="_blank" rel="noreferrer">Post originale ↗</a>`:''}</div>`;
+    `<div class="detail-top"><span class="eyebrow">${item.source_kind==='link'?'DA '+platformName(item).toUpperCase():'DA UN FILE VIDEO'}</span><span class="status ${esc(item.status)}">${esc(labels[item.status])}</span></div><h1 class="detail-title">${title}</h1><div class="detail-meta"><span>${esc(item.creator||'Creator non indicato')}</span><span>${esc(dateLabel)}</span><span>${modeName(item.analysis_mode)}</span></div>`;
+  if (/^https?:\/\//i.test(videoUrl)) html +=
+    `<div class="detail-actions"><a class="button secondary" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">Apri video originale ↗</a></div>`;
   if (processing && !paused) html +=
     `<div class="result-card"><div class="progress-header"><h2>${item.status==='queued'?`Posizione in coda: ${item.queue_position||'—'}`:esc(item.message)}</h2>${item.status==='running'?timerHTML(item):'<span class="status queued">In attesa</span>'}</div><progress class="progress-track" max="100" value="${Number(item.progress)||0}" aria-label="Avanzamento analisi"></progress><p>${item.status==='queued'?'Il timer parte quando inizia l’elaborazione di questo video.':'Puoi aggiungere altri video mentre l’analisi continua.'}</p><div class="detail-actions"><button class="button secondary" data-job-id="${esc(id)}" data-job-action="cancel">${item.status==='queued'?'Rimuovi dalla coda':'Interrompi analisi'}</button>${item.status === 'running' ? `<button class="button secondary" data-job-id="${esc(id)}" data-job-action="pause">Metti in pausa</button>` : ''}<a class="button ghost" href="#queue">Apri coda ↗</a></div></div>`;
   if (paused) html +=
