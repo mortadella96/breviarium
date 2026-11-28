@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.8 — 2026-11-28
+
+- Show each waiting video's queue position and let it move to the top.
+- Preserve manual queue order after restarting the app.
+
 ## 0.10.7 — 2026-11-28
 
 - Queue progress uses timings from recent analyses in the same mode, with

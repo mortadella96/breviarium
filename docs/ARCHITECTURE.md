@@ -8,7 +8,7 @@ starts it from a command file with a local Python environment.
 TikTok / Instagram URL ── platform router ── ordered media downloader ──┐
 Video file ───────────────────────────────────────────────────────────┤
                                        ▼
-                         FIFO queue / duplicate check
+                    persistent queue / duplicate check
                                        ▼
              temporary audio + original sampled video frames
                                        ▼

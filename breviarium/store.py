@@ -74,6 +74,7 @@ class Store:
             "deleted_at": "TEXT",
             "analysis_mode": "TEXT NOT NULL DEFAULT 'fast'",
             "queued_at": "TEXT",
+            "queue_priority": "INTEGER NOT NULL DEFAULT 0",
             "started_at": "TEXT",
             "finished_at": "TEXT",
             "analyzed_at": "TEXT",
@@ -154,6 +155,32 @@ class Store:
                     "SELECT * FROM items" + where + " ORDER BY created_at DESC"
                 )
             ]
+
+    def queued_ids(self):
+        with self.lock:
+            return [
+                row[0]
+                for row in self.db.execute(
+                    """SELECT id FROM items WHERE status='queued' AND deleted_at IS NULL
+                       ORDER BY queue_priority, COALESCE(queued_at, created_at), created_at, id"""
+                )
+            ]
+
+    def move_to_front(self, item_id):
+        with self.lock:
+            waiting = self.queued_ids()
+            if item_id not in waiting:
+                return False
+            if item_id != waiting[0]:
+                self.db.execute(
+                    """UPDATE items SET queue_priority=(
+                           SELECT MIN(queue_priority) - 1 FROM items
+                           WHERE status='queued' AND deleted_at IS NULL
+                       ), updated_at=? WHERE id=?""",
+                    (now(), item_id),
+                )
+                self.db.commit()
+            return True
 
     def recent_stage_timings(self, mode, pipeline):
         with self.lock:
@@ -266,6 +293,7 @@ class Store:
             "deleted_at",
             "analysis_mode",
             "queued_at",
+            "queue_priority",
             "started_at",
             "finished_at",
             "analyzed_at",
@@ -384,6 +412,9 @@ class Store:
 
     def recover(self):
         for item in self.items():
+            if item["status"] == "running" and item["stage"] == "queued" and not item["started_at"]:
+                self.update(item["id"], status="queued")
+                continue
             if item["status"] in ("running", "pausing"):
                 pausing = item["status"] == "pausing"
                 timing = {}

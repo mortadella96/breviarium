@@ -4,7 +4,6 @@ from datetime import datetime
 from http.client import HTTPConnection, HTTPException
 import json
 import os
-import queue
 import re
 import secrets
 import shutil
@@ -377,9 +376,8 @@ class Worker:
         self.data = store.root
         self.settings_getter = settings_getter
         self.paused = bool(settings_getter().get("queue_paused", False))
-        self.queue = queue.Queue()
-        self.cancel_flags = {}
         self.guard = threading.RLock()
+        self.queue_changed = threading.Condition(self.guard)
         self.active_progress = None
         self.stop_event = threading.Event()
         self.thread = threading.Thread(target=self.loop, daemon=True)
@@ -388,12 +386,8 @@ class Worker:
             shutil.rmtree(temp)
         temp.mkdir(parents=True)
         self.store.recover()
+        self.cancel_flags = {item_id: threading.Event() for item_id in self.store.queued_ids()}
         self.thread.start()
-        for item in sorted(
-            self.store.items(), key=lambda item: item.get("queued_at") or item["created_at"]
-        ):
-            if item["status"] == "queued":
-                self.enqueue(item["id"])
 
     def enqueue(self, item_id):
         with self.guard:
@@ -406,13 +400,14 @@ class Worker:
                 stage="queued",
                 message="Queued",
                 queued_at=now(),
+                queue_priority=0,
                 started_at=None,
                 finished_at=None,
                 elapsed_seconds=0,
                 elapsed_estimated=0,
             )
             self.cancel_flags[item_id] = threading.Event()
-            self.queue.put(item_id)
+            self.queue_changed.notify()
             return True
 
     def cancel(self, item_id):
@@ -421,12 +416,14 @@ class Worker:
             if flag:
                 flag.set()
                 if self.store.get(item_id)["status"] == "queued":
+                    self.cancel_flags.pop(item_id)
                     self.store.update(
                         item_id,
                         status="interrupted",
                         message="Removed from the queue",
                         finished_at=now(),
                     )
+                    self.store.event(item_id, "interrupted", "Removed from the queue.")
         return bool(flag)
 
     def pause_analysis(self, item_id):
@@ -451,7 +448,13 @@ class Worker:
             return self.enqueue(item_id)
 
     def set_paused(self, value):
-        self.paused = bool(value)
+        with self.queue_changed:
+            self.paused = bool(value)
+            self.queue_changed.notify()
+
+    def move_to_front(self, item_id):
+        with self.guard:
+            return item_id in self.cancel_flags and self.store.move_to_front(item_id)
 
     def resume_tiktok_jobs(self):
         modified = session_timestamp(cookie_path(self.data, "tiktok"), "tiktok")
@@ -463,22 +466,21 @@ class Worker:
 
     def loop(self):
         while not self.stop_event.is_set():
-            try:
-                item_id = self.queue.get(timeout=0.5)
-            except queue.Empty:
-                self.resume_tiktok_jobs()
-                continue
-            flag = self.cancel_flags[item_id]
-            while self.paused and not flag.is_set() and not self.stop_event.is_set():
-                self.stop_event.wait(0.2)
-            while (
-                not self.model.status["ready"]
-                and not flag.is_set()
-                and not self.stop_event.is_set()
-            ):
-                if self.model.status["state"] in ("missing", "error"):
+            with self.queue_changed:
+                if self.stop_event.is_set():
                     break
-                self.stop_event.wait(0.5)
+                waiting = self.store.queued_ids()
+                item_id = next((job for job in waiting if job in self.cancel_flags), None)
+                engine_available = self.model.status["ready"] or self.model.status["state"] in (
+                    "missing", "error"
+                )
+                if not item_id or self.paused or not engine_available:
+                    self.queue_changed.wait(timeout=0.5)
+                    if not item_id and not self.stop_event.is_set():
+                        self.resume_tiktok_jobs()
+                    continue
+                flag = self.cancel_flags[item_id]
+                self.store.update(item_id, status="running")
             try:
                 if flag.is_set() or self.stop_event.is_set():
                     raise Cancelled()
@@ -498,11 +500,14 @@ class Worker:
                         # The finally block completes the pause after releasing resources.
                         continue
                     if isinstance(error, Cancelled) or flag.is_set() or self.stop_event.is_set():
-                        if not (
+                        if (
                             self.stop_event.is_set()
-                            and current["status"] == "queued"
+                            and current["status"] == "running"
+                            and not current.get("started_at")
                             and not current.get("deleted_at")
                         ):
+                            self.store.update(item_id, status="queued")
+                        else:
                             self.store.update(
                                 item_id,
                                 status="interrupted",
@@ -537,7 +542,6 @@ class Worker:
                             status="paused",
                             message="Paused. Resume when you are ready.",
                         )
-                self.queue.task_done()
 
     def progress(self, item_id, stage, percent, message):
         with self.guard:
@@ -590,12 +594,13 @@ class Worker:
                 )
 
     def _process(self, item_id, cancel):
-        item = self.store.get(item_id)
-        if item.get("deleted_at"):
-            raise Cancelled()
+        with self.guard:
+            item = self.store.get(item_id)
+            if cancel.is_set() or item.get("deleted_at"):
+                raise Cancelled()
+            attempt = item["attempt"] + 1
+            self.store.update(item_id, status="running", attempt=attempt, failure_code=None)
         fast = item.get("analysis_mode", "fast") == "fast"
-        attempt = item["attempt"] + 1
-        self.store.update(item_id, status="running", attempt=attempt, failure_code=None)
         paths = self.model.paths
         warnings = []
         with tempfile.TemporaryDirectory(prefix=item_id + "-", dir=self.data / "tmp") as directory:
@@ -1167,8 +1172,9 @@ class Worker:
 
     def stop(self):
         self.stop_event.set()
-        with self.guard:
+        with self.queue_changed:
             for flag in self.cancel_flags.values():
                 flag.set()
+            self.queue_changed.notify()
         self.model.stop()
         self.thread.join(timeout=10)

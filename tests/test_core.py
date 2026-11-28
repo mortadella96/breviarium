@@ -151,6 +151,7 @@ class CoreTests(unittest.TestCase):
         worker.data = self.store.root
         worker.store = self.store
         worker.model = SimpleNamespace(paths=paths)
+        worker.guard = threading.RLock()
         (worker.data / "tmp").mkdir()
         with self.assertRaises(ProcessingError):
             worker.process(item["id"], threading.Event())

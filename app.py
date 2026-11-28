@@ -477,7 +477,9 @@ def handler_for(app):
                     path.read_bytes(), mimetypes.guess_type(path)[0] or "application/octet-stream"
                 )
             if route == "/api/state":
-                items = [item for item in app.store.items() if item["status"] != "duplicate"]
+                with app.store.lock:
+                    items = [item for item in app.store.items() if item["status"] != "duplicate"]
+                    waiting = app.store.queued_ids()
                 for item in items:
                     if item["status"] == "running":
                         item["progress"] = app.worker.estimated_progress(item)
@@ -502,11 +504,7 @@ def handler_for(app):
                         if result
                         else ""
                     )
-                waiting = sorted(
-                    (i for i in items if i["status"] == "queued"),
-                    key=lambda i: i.get("queued_at") or i["created_at"],
-                )
-                positions = {i["id"]: index + 1 for index, i in enumerate(waiting)}
+                positions = {item_id: index + 1 for index, item_id in enumerate(waiting)}
                 for item in items:
                     item["queue_position"] = positions.get(item["id"])
                 trash = [
@@ -521,10 +519,11 @@ def handler_for(app):
                         "events": app.store.events(),
                         "settings": app.get_settings(),
                         "engine": app.model.status,
-                        "app": {"name": "breviarium", "version": "0.10.7"},
+                        "app": {"name": "breviarium", "version": "0.10.8"},
                         "queue": {
                             "paused": getattr(app.worker, "paused", False),
                             "pending": len(waiting),
+                            "can_prioritize": True,
                         },
                         "telegram": app.telegram.status() if hasattr(app, "telegram") else {},
                         "instagram_session": cookie_path(app.data, "instagram").is_file(),
@@ -543,7 +542,11 @@ def handler_for(app):
                 )
             if route.startswith("/api/items/"):
                 parts = route.strip("/").split("/")
-                item = app.store.get(parts[2]) if len(parts) >= 3 else None
+                with app.store.lock:
+                    item = app.store.get(parts[2]) if len(parts) >= 3 else None
+                    if item and len(parts) == 3 and item["status"] == "queued":
+                        waiting = app.store.queued_ids()
+                        item["queue_position"] = waiting.index(item["id"]) + 1 if item["id"] in waiting else None
                 if not item:
                     return self.error("Analysis not found.", 404)
                 if len(parts) == 3:
@@ -747,6 +750,10 @@ def handler_for(app):
                         return self.send({"item": app.store.restore(item["id"])})
                     if item.get("deleted_at"):
                         return self.error("This analysis is in the trash.", 410)
+                    if action == "prioritize":
+                        if not app.worker.move_to_front(item["id"]):
+                            return self.error("Only an analysis waiting in the queue can be moved.", 409)
+                        return self.send({"ok": True})
                     if action == "pause":
                         if not app.worker.pause_analysis(item["id"]):
                             return self.error("This analysis is no longer running.", 409)

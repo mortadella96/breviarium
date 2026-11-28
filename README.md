@@ -49,6 +49,10 @@ The estimate uses recent local timings from the same analysis mode when availabl
 It can advance slowly between engine updates, then waits for the next confirmed
 step. Analysis reaches 100% after the result is saved.
 
+Waiting videos show their position in Queue, Archive and the analysis detail.
+Choose **Move to top** in Queue or in the detail to run a video next. The
+current analysis continues and the new order survives a restart.
+
 Use **Pause** in Archive or Queue to pause a running analysis. Its paused state
 survives a restart. **Resume** queues a new attempt using available downloaded
 media. Open the note to select **Reanalyze**. The previous result remains

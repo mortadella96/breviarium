@@ -180,7 +180,8 @@ function wireDescriptionEditor(item) {
 function itemRow(item) {
   const time = item.finished_at && item.elapsed_seconds ? ` · ${duration(item.elapsed_seconds)}` : '';
   const stamp = item.analyzed_at ? analysisDate.format(new Date(item.analyzed_at)) : date(item.created_at);
-  return `<button class="item-row" data-item="${esc(item.id)}"><span class="item-symbol">${item.thumbnail?`<img loading="lazy" src="/assets/${encodeURI(item.thumbnail)}" alt="">`:(item.source_kind==='link'?'↗':'▧')}</span><span class="item-info"><strong>${esc(item.title)}</strong><small>${esc(item.creator||'Unknown creator')} · ${esc(stamp)}${time} · ${modeName(item.analysis_mode)}</small></span><span class="status ${esc(item.status)}">${esc(labels[item.status]||item.status)}</span><span class="item-arrow">↗</span></button>`;
+  const position = item.status === 'queued' && item.queue_position ? ` · #${item.queue_position}` : '';
+  return `<button class="item-row" data-item="${esc(item.id)}"><span class="item-symbol">${item.thumbnail?`<img loading="lazy" src="/assets/${encodeURI(item.thumbnail)}" alt="">`:(item.source_kind==='link'?'↗':'▧')}</span><span class="item-info"><strong>${esc(item.title)}</strong><small>${esc(item.creator||'Unknown creator')} · ${esc(stamp)}${time} · ${modeName(item.analysis_mode)}</small></span><span class="status ${esc(item.status)}">${esc((labels[item.status]||item.status) + position)}</span><span class="item-arrow">↗</span></button>`;
 }
 
 function wireItems(parent) {
@@ -265,6 +266,7 @@ function wireJobControls(root) {
   const messages = {
     pause: 'Pause requested.',
     resume: 'Analysis added back to the queue.',
+    prioritize: 'Analysis moved to the top of the queue.',
     cancel: 'Cancellation requested.'
   };
   root.querySelectorAll('[data-job-action]').forEach(button => {
@@ -296,6 +298,12 @@ function analysisPhase(item) {
   return count ? `${stage} · ${count[1]} of ${count[2]}` : stage;
 }
 
+function moveToTopButton(item) {
+  if (!state.queue.can_prioritize || item.status !== 'queued' || !(item.queue_position > 1)) return '';
+  return `<button type="button" class="button secondary queue-action" data-job-id="${esc(item.id)}"
+    data-job-action="prioritize" aria-label="Move ${esc(item.title)} to the top of the queue">Move to top</button>`;
+}
+
 function animateQueueProgress(previous, current) {
   if (!previous || !current || previous.dataset.runningId !== current.dataset.runningId ||
       previous.value >= current.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
@@ -321,7 +329,7 @@ function renderQueue() {
   $('#queue-toggle').textContent = state.queue.paused ? 'Resume queue' : 'Pause queue';
   $('#queue-status').textContent = state.queue.paused ?
     'Queue paused. The current analysis will continue and queued videos will wait.' : waiting.length ?
-    `${waiting.length} waiting. Videos are analyzed in the order they were added.` :
+    `${waiting.length} waiting. Position #1 runs next.` :
     login.length ? 'Waiting posts return to the queue after sign-in.' :
     'The queue is ready. You can add several links or files at once.';
   const queue = $('#queue-items');
@@ -334,9 +342,10 @@ function renderQueue() {
     const label = running ? phase : item.status === 'queued' ? 'Waiting' : labels[item.status];
     const percent = Math.min(99, Math.max(0, Math.round(Number(item.progress) || 0)));
     const position = running ? '<span class="pulse"></span>' :
-      item.status === 'queued' ? String(item.queue_position).padStart(2, '0') : '';
+      item.status === 'queued' && item.queue_position ?
+        `<span aria-label="Queue position ${esc(item.queue_position)}">#${esc(item.queue_position)}</span>` : '';
     return `<div class="queue-entry ${running ? 'running' : ''}">
-      <span class="queue-position" aria-hidden="true">${position}</span>
+      <span class="queue-position" ${running?'aria-hidden="true"':''}>${position}</span>
       <div class="item-info">
         <button class="queue-item-link" type="button" data-item="${id}">
           <strong>${esc(item.title)}</strong><small>${esc(label)} · ${modeName(item.analysis_mode)}</small>
@@ -349,6 +358,7 @@ function renderQueue() {
       ${running ? timerHTML(item) : ''}
       ${running ? `<button class="button secondary queue-action" data-job-id="${id}" data-job-action="pause">Pause</button>` : ''}
       ${item.status === 'paused' ? `<button class="button secondary queue-action" data-job-id="${id}" data-job-action="resume">Resume</button>` : ''}
+      ${moveToTopButton(item)}
       ${running || item.status === 'queued' ? `<button class="queue-remove" data-job-id="${id}" data-job-action="cancel" aria-label="${running ? 'Cancel analysis' : 'Remove from queue'}">×</button>` : ''}
     </div>`;
   }).join('') || empty('No videos in the queue.', 'Add a link or file to start an analysis.');
@@ -633,7 +643,7 @@ async function showDetail(id) {
   if (/^https?:\/\//i.test(videoUrl)) html +=
     `<div class="detail-actions"><a class="button secondary" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">Open original video ↗</a></div>`;
   if (processing && !paused) html +=
-    `<div class="result-card"><div class="progress-header"><h2>${item.status==='queued'?`Queue position: ${item.queue_position||'—'}`:esc(analysisPhase(item))}</h2>${item.status==='running'?timerHTML(item):'<span class="status queued">Waiting</span>'}</div><progress class="progress-track" max="100" value="${Number(item.progress)||0}" aria-label="Estimated analysis progress"></progress><p>${item.status==='queued'?'The timer starts when this video begins processing.':'You can add more videos while the analysis runs.'}</p><div class="detail-actions"><button class="button secondary" data-job-id="${esc(id)}" data-job-action="cancel">${item.status==='queued'?'Remove from queue':'Cancel analysis'}</button>${item.status === 'running' ? `<button class="button secondary" data-job-id="${esc(id)}" data-job-action="pause">Pause</button>` : ''}<a class="button ghost" href="#queue">Open queue ↗</a></div></div>`;
+    `<div class="result-card"><div class="progress-header"><h2>${item.status==='queued'?`Queue position ${item.queue_position?'#'+esc(item.queue_position):'—'}`:esc(analysisPhase(item))}</h2>${item.status==='running'?timerHTML(item):'<span class="status queued">Waiting</span>'}</div><progress class="progress-track" max="100" value="${Number(item.progress)||0}" aria-label="Estimated analysis progress"></progress><p>${item.status==='queued'?'The timer starts when this video begins processing.':'You can add more videos while the analysis runs.'}</p><div class="detail-actions">${moveToTopButton(item)}<button class="button secondary" data-job-id="${esc(id)}" data-job-action="cancel">${item.status==='queued'?'Remove from queue':'Cancel analysis'}</button>${item.status === 'running' ? `<button class="button secondary" data-job-id="${esc(id)}" data-job-action="pause">Pause</button>` : ''}<a class="button ghost" href="#queue">Open queue ↗</a></div></div>`;
   if (paused) html +=
     `<div class="result-card"><h2>${labels[item.status]}</h2><p>Resuming starts the analysis again using any saved media.</p>${item.status === 'paused' ? `<div class="detail-actions"><button class="button primary" data-job-id="${esc(id)}" data-job-action="resume">Resume analysis</button></div>` : ''}</div>`;
   if (item.finished_at || r?.processing_seconds) html +=

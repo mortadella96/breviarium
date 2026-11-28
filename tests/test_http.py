@@ -30,6 +30,7 @@ class HTTPTests(unittest.TestCase):
         app.worker = SimpleNamespace(
             enqueue=self.enqueued.append, cancel=lambda _: True,
             estimated_progress=lambda item: item["progress"],
+            move_to_front=app.store.move_to_front,
         )
         self.app = app
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(app))
@@ -204,6 +205,25 @@ class HTTPTests(unittest.TestCase):
         with urllib.request.urlopen(self.base + "/api/items/" + item["id"]) as response:
             self.assertEqual(json.load(response)["progress"], 45)
         self.assertEqual(self.app.store.get(item["id"])["progress"], 42)
+
+    def test_queue_priority_updates_both_positions_and_rejects_running_items(self):
+        first, _ = self.app.store.add(source_kind="file", title="First")
+        second, _ = self.app.store.add(source_kind="file", title="Second")
+        active, _ = self.app.store.add(source_kind="file", title="Active")
+        self.app.store.update(active["id"], status="running")
+        path = "/api/items/" + second["id"]
+        with urllib.request.urlopen(self.base + path) as response:
+            self.assertEqual(json.load(response)["queue_position"], 2)
+        self.post(path + "/prioritize", {})
+        with urllib.request.urlopen(self.base + path) as response:
+            self.assertEqual(json.load(response)["queue_position"], 1)
+        with urllib.request.urlopen(self.base + "/api/state") as response:
+            positions = {item["id"]: item["queue_position"] for item in json.load(response)["items"]}
+        self.assertEqual(positions, {first["id"]: 2, second["id"]: 1, active["id"]: None})
+        with self.assertRaises(urllib.error.HTTPError) as error:
+            self.post("/api/items/" + active["id"] + "/prioritize", {})
+        self.assertEqual(error.exception.code, 409)
+        error.exception.close()
 
     def test_deletion_removes_analysis_from_state_and_restores_it(self):
         value = self.post("/api/jobs", {"url": "https://www.tiktok.com/@a/video/987"})

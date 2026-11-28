@@ -274,18 +274,41 @@ class QueueTrashTests(unittest.TestCase):
         progress.advance(95, 3020)
         self.assertLess(progress.value(3020), 100)
 
-    def test_closing_while_paused_preserves_every_waiting_video(self):
+    def test_paused_queue_keeps_manual_priority_after_reopening(self):
         first, _ = self.store.add(source_kind="file", title="Primo")
         second, _ = self.store.add(source_kind="file", title="Secondo")
+        third, _ = self.store.add(source_kind="file", title="Terzo")
+        expected = [third["id"], first["id"], second["id"]]
         model = SimpleNamespace(status={"ready": True, "state": "ready"}, paths={}, stop=lambda: None)
         worker = Worker(self.root, self.store, model, lambda: {"queue_paused": True})
-        # Reproduce closing after the worker has taken the head of the queue.
-        deadline = time.monotonic() + 2
-        while worker.queue.qsize() > 1 and time.monotonic() < deadline:
-            time.sleep(0.01)
-        worker.stop()
-        self.assertEqual(self.store.get(first["id"])["status"], "queued")
-        self.assertEqual(self.store.get(second["id"])["status"], "queued")
+        try:
+            self.assertTrue(worker.move_to_front(third["id"]))
+            self.assertTrue(worker.move_to_front(third["id"]))
+            self.assertEqual(self.store.queued_ids(), expected)
+            self.assertEqual(self.store.get(third["id"])["queued_at"], third["queued_at"])
+        finally:
+            worker.stop()
+        self.store.close()
+        self.store = Store(self.root / "data")
+        self.assertEqual(self.store.queued_ids(), expected)
+        self.store.update(third["id"], status="running", stage="queued")
+
+        visited = []
+        done = threading.Event()
+
+        class TestWorker(Worker):
+            def process(inner, item_id, cancel):
+                visited.append(item_id)
+                inner.store.update(item_id, status="completed")
+                if len(visited) == 3:
+                    done.set()
+
+        worker = TestWorker(self.root, self.store, model, lambda: {})
+        try:
+            self.assertTrue(done.wait(3))
+            self.assertEqual(visited, expected)
+        finally:
+            worker.stop()
 
     def test_recovery_does_not_count_hours_while_the_app_was_closed(self):
         item, _ = self.store.add(source_kind="file", title="Interrotto")
@@ -307,6 +330,7 @@ class QueueTrashTests(unittest.TestCase):
             "deleted_at",
             "analysis_mode",
             "queued_at",
+            "queue_priority",
             "started_at",
             "finished_at",
             "elapsed_seconds",
@@ -317,6 +341,7 @@ class QueueTrashTests(unittest.TestCase):
         self.store = Store(self.root / "data")
         item, _ = self.store.add(source_kind="file", title="Archivio migrato")
         self.assertEqual(item["analysis_mode"], "fast")
+        self.assertEqual(item["queue_priority"], 0)
         self.assertIsNone(item["deleted_at"])
 
 
