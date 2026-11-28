@@ -62,7 +62,7 @@ def verify(modes=MODES):
         try:
             for mode in modes:
                 started = time.monotonic()
-                print("Verifica: " + mode, flush=True)
+                print("Checking: " + mode, flush=True)
                 model.release()
                 if mode == "whisper":
                     words, _ = speech(model.paths, temp / "voice.wav", temp, cancel)
@@ -162,8 +162,8 @@ if __name__ == "__main__":
     (ROOT / "runtime/quality-validation.json").write_text(json.dumps(report, indent=2))
     if args.activate:
         if set(modes) != set(MODES):
-            raise SystemExit("Per attivare servono tutti i controlli.")
+            raise SystemExit("All checks must pass before activation.")
         temporary = ROOT / "runtime/quality-paths.verified.json"
         temporary.write_text(json.dumps(raw, indent=2))
         temporary.replace(ROOT / "runtime/quality-paths.json")
-        print("Qualità avanzata attivata. Apri o riavvia breviarium.", flush=True)
+        print("Advanced processing is enabled. Open or restart Breviarium.", flush=True)

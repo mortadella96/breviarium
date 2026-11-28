@@ -16,23 +16,23 @@ SESSION_NAMES = {
     "tiktok": {"sessionid", "sessionid_ss", "sid_tt"},
     "instagram": {"sessionid"},
 }
-TIKTOK_LOGIN = "In attesa di accesso a TikTok. Completa l’accesso nelle impostazioni di Breviarium."
+TIKTOK_LOGIN = "Waiting for TikTok sign-in. Sign in from Settings."
 
 
 def platform_for_url(url):
     if not isinstance(url, str) or len(url) > 4096 or any(ord(c) < 32 for c in url):
-        raise ValueError("Il link contiene caratteri non validi.")
+        raise ValueError("The link contains invalid characters.")
     try:
         parsed = urlsplit(url.strip())
         port = parsed.port
     except ValueError:
-        raise ValueError("Il link non è valido.") from None
+        raise ValueError("The link is invalid.") from None
     if parsed.scheme != "https" or parsed.username or parsed.password or port not in (None, 443):
-        raise ValueError("Inserisci un link HTTPS di TikTok o Instagram.")
+        raise ValueError("Enter an HTTPS link to TikTok or Instagram.")
     for platform, hosts in HOSTS.items():
         if (parsed.hostname or "").lower() in hosts:
             return platform
-    raise ValueError("Inserisci un link TikTok o Instagram, oppure carica il file video.")
+    raise ValueError("Enter a TikTok or Instagram link or upload the video file.")
 
 
 def instagram_post_code(url):
@@ -78,7 +78,7 @@ def normalize_post_url(url):
 
 def cookie_path(data, platform):
     if platform not in HOSTS:
-        raise ValueError("Piattaforma non supportata.")
+        raise ValueError("Unsupported platform.")
     return Path(data) / "private" / (platform + "-cookies.txt")
 
 

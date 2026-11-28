@@ -1,150 +1,137 @@
 # breviarium
 
-**Il tuo archivio video, sul tuo computer.**
+Breviarium turns TikTok videos, Instagram reels and posts, and local video files
+into searchable notes on your computer. A note can include a summary, key
+points, lists and frames from the original. Information from the post
+description has its own source references. The analysis covers what the post
+contains. External research and fact-checking are outside its scope.
 
-Un archivio personale per trasformare video TikTok, reel e post Instagram e file video in appunti
-consultabili in locale. Riassunti, punti utili, elenchi quando servono e immagini
-originali. Anche le informazioni della descrizione del post vengono considerate,
-con una provenienza distinta. Nessuna ricerca esterna o verifica della veridicità.
+## What it does
 
-![Interfaccia di breviarium](docs/images/breviarium.jpg)
+- Queues TikTok and Instagram links together and also accepts local video files.
+- Detects duplicates and lets you open or reanalyze the existing result.
+- Keeps useful images and slides while filtering duplicate frames.
+- Separates the video evidence from information in the post description.
+- Organizes notes into a broad topic, topics and subtopics.
+- Exports one Obsidian note per post or video with the creator, tags, images
+  and links to relevant notes already in your vault.
+- Updates the description and topics without analyzing the audio and images again.
+- Shows elapsed time, progress and notifications. You can pause, retry, remove
+  and restore analyses.
 
-## Cosa fa
+Analysis runs locally on macOS and Windows. An internet connection is required
+to install components and retrieve media and metadata from TikTok or Instagram.
+Session cookies, videos, analyses and vaults stay outside the repository.
 
-- Riceve **link TikTok, reel e post Instagram e file video**, nello stesso campo, anche in coda.
-- Riconosce i duplicati e permette di aprire il risultato o rielaborarlo.
-- Conserva le slide e le immagini, filtrando i fotogrammi duplicati.
-- Distingue contenuto del video e aggiunte della descrizione del post.
-- Organizza **macroargomento → argomenti → microargomenti**.
-- Esporta in Obsidian **una nota leggibile per video o post**, con creator, tag,
-  immagini e collegamenti a note pertinenti già presenti.
-- Aggiorna descrizione e classificazione senza rianalizzare audio e immagini.
-- Gestisce timer, avvisi, interruzioni, tentativi falliti e cestino recuperabile.
+## Choose your system
 
-L’analisi avviene in locale su macOS e Windows. La rete serve a installare i
-componenti e a recuperare media e metadati TikTok/Instagram. Cookie, video, analisi e vault
-non fanno parte della repository.
-
-## Scegli il tuo sistema
-
-| Sistema | Installazione | Avvio |
+| System | Install | Launch |
 | --- | --- | --- |
-| **macOS · Apple Silicon** | [Guida macOS](docs/INSTALLATION.md) · `Installa componenti.command` | `breviarium.app` |
-| **Windows 11 · x64** | [Guida Windows](docs/WINDOWS.md) · `Installa componenti Windows.cmd` | `Avvia breviarium Windows.cmd` |
+| **macOS · Apple silicon** | [macOS guide](docs/INSTALLATION.md) · `Install components.command` | `breviarium.app` |
+| **Windows 11 · x64** | [Windows guide](docs/WINDOWS.md) · `Install components Windows.cmd` | `Launch Breviarium Windows.cmd` |
 
-Scarica lo ZIP dalla pagina della repository con **Code → Download ZIP**
-e segui la guida del tuo sistema. Su Windows è disponibile la modalità
-Rapida su CPU. Approfondita e login TikTok/Instagram integrato sono
-disponibili su macOS.
+Choose **Code → Download ZIP** on the repository page, extract the ZIP and follow
+your system's guide. Windows offers Quick analysis on the CPU. macOS also offers
+Deep analysis and built-in TikTok and Instagram sign-in windows.
 
-## Avvio
+## Getting started
 
-1. Incolla un link o scegli uno o più file.
-2. Su macOS scegli Rapida o Approfondita. Su Windows l’app usa Rapida.
-   Aggiungi il video alla coda.
-3. Consulta l’appunto nell’archivio; correggi creator o descrizione se necessario.
-4. Configura il vault e premi **Invia a Obsidian**, oppure abilita l’invio automatico.
+1. Paste one or more links or choose video files.
+2. Select **Quick** or **Deep** on macOS and add the videos to the queue.
+   Windows uses Quick analysis.
+3. Open a note in **Archive**. You can edit its title, creator or description.
+4. Choose an Obsidian vault and select **Export to Obsidian**, or enable
+   automatic export.
 
-Nell’Archivio o in Coda, usa **Pausa** per fermare un’analisi già avviata. La voce rimane
-in pausa anche se chiudi l’app. Con **Riprendi** torna in coda e ricomincia
-dall’inizio con il contenuto già scaricato, se disponibile. Il risultato
-precedente di un’eventuale rielaborazione resta consultabile.
-Apri la nota per usare **Rielabora**. Se la nota ha un link al post, puoi
-selezionare **Apri video originale**.
+The **Analysis queue** shows the current phase, estimated progress and how many
+frames, scenes or other work units have been reached when a count is available.
+The bar updates when the engine reports progress. Analysis reaches 100% only
+after the result is saved. Time spent in each phase varies with the video.
 
-**Rapida** usa il riconoscimento vocale diretto e la lettura adattiva delle immagini.
-Entrambe le modalità leggono le scritte e confrontano la trascrizione con i
-segnali acustici e le scene per escludere il canto di sottofondo e le voci
-che parlano di tutt’altro rispetto al contenuto scritto.
-**Approfondita** confronta due riconoscitori e aggiunge separazione musicale e
-controlli specialistici. Tempi e qualità dipendono dal video e dalla memoria libera.
-Limiti iniziali: 512 MB e 15 minuti per video; per i post Instagram, massimo 20 elementi, 512 MB e 15 minuti complessivi di video. Un file senza link o descrizione
-non può fornire automaticamente il testo del post.
+Use **Pause** in Archive or Queue to pause a running analysis. Its paused state
+survives a restart. **Resume** queues a new attempt using available downloaded
+media. Open the note to select **Reanalyze**. The previous result remains
+available until the replacement is saved. If the note has a source URL, select
+**Open original video** to open the original post.
 
-Per TikTok e Instagram, se il contenuto richiede accesso, completa personalmente il login dalla
-finestra dedicata su macOS o importa una sessione da file su Windows. La sessione resta sul computer;
-l’app non registra la password. L’opzione file rimane disponibile.
+Notes are generated in Italian. The interface uses English. When you open a
+note, the app shows the date and time of the last successful analysis, including
+seconds. **Ready** means the result has no warnings. **Completed** means the
+note is available and its warnings can be reviewed. On launch, Breviarium
+updates the timestamp and status of linked Obsidian notes while preserving their
+body.
 
-La scheda di ogni appunto mostra l’ora dell’ultima analisi riuscita, compresi i
-secondi. **Pronto** indica un appunto senza avvisi. **Completato** indica che
-l’appunto è disponibile e che la scheda contiene avvisi consultabili.
-All’avvio Breviarium aggiorna data e stato anche nelle proprietà delle note
-già collegate in Obsidian, conservando il corpo delle note.
+For TikTok or Instagram posts that require an account, sign in through the
+dedicated macOS window or import a session file on Windows. The session stays
+on your computer. You can also upload a local file. If retrieval fails, check
+whether the post opens with the same session and use **Use a file for this
+video** if you have a copy. For failures after download, **Retry** can reuse
+the saved media. The note shows the phase where the analysis stopped.
 
-Se un’analisi fallisce, apri la scheda per vedere in quale fase si è fermata.
-Per un errore di recupero, verifica se il post si apre con la stessa sessione.
-Se si apre, il pulsante **Usa il file per questo video** consente di riprovare
-nella stessa scheda. Un errore dopo il download può essere riprovato usando il
-contenuto già salvato. Eventuali risultati precedenti restano accessibili.
+### Instagram and TikTok carousels
 
-### Instagram
+Paste reels and posts in **TikTok or Instagram links** alongside TikTok links.
+Photos, carousels and mixed posts are analyzed in their original order and
+produce one note. References use image numbers for photos and clip-local
+timestamps for videos. Breviarium reads the post description separately and
+filters exact photo duplicates before running the models. Short TikTok links
+can also lead to photo carousels.
 
-Incolla un reel o un post nel campo **Link TikTok o Instagram**, anche insieme a
-link TikTok. Non occorre scegliere la piattaforma. Foto, caroselli e post misti
-restano una sola analisi, nell’ordine originale. Le fotografie sono riferite come
-“Immagine 1”, senza minuti inventati; i video di un carosello hanno tempi locali.
-La descrizione resta una fonte distinta. Le copie identiche delle foto vengono
-escluse prima della lettura dei modelli.
+On macOS, choose **Settings → Sign in to Instagram**, then **Use this session**.
+On Windows, choose **Import session file**. TikTok and Instagram sessions are
+kept separately and can be removed independently. Breviarium reads individual
+posts. Feeds, profiles, stories and saved items are outside this workflow. If
+an account restriction, platform check or rate limit prevents access, the app
+shows an error and keeps any previous analysis.
 
-Se Instagram richiede l’account, su macOS apri **Impostazioni → Accedi a
-Instagram** e premi **Usa questa sessione** dopo il login. Su Windows
-usa **Importa sessione da file**.
-Le sessioni Instagram e TikTok rimangono separate e rimovibili. Non vengono
-importati feed, profili, storie o elementi salvati. Post non accessibili al tuo
-account, controlli di Instagram e limiti di richieste restano possibili; l’app
-segnala l’errore e conserva l’eventuale analisi precedente.
+### Title, images and analysis modes
 
-### Titolo, immagini e modalità di analisi
+Breviarium chooses a short title from the checked note, using natural Italian
+capitalization while preserving names and acronyms such as GitHub and API.
+It keeps up to eight useful images showing different points in the note.
+On-screen text can still be used as evidence when its frame is left out of the
+gallery.
 
-Breviarium sceglie un titolo breve a partire dall’appunto verificato e usa la
-normale grafia italiana, conservando sigle e nomi quali API e GitHub. Dopo
-l’analisi sceglie fino a otto immagini che mostrano passaggi diversi e utili
-dell’appunto. La selezione decide quali immagini allegare alla nota. Il testo
-letto dai fotogrammi viene considerato anche se quei fotogrammi non rimangono
-nella galleria.
+- **Quick** uses one speech recognizer, reads on-screen text and examines
+  representative scenes. It works well for clear speech and readable slides.
+- **Deep** compares two speech passes, reduces music where the passes disagree,
+  aligns words to the video and examines text, tables and frames in more detail.
+  It can recover difficult passages and discard evidence that remains uncertain.
 
-- **Rapida** usa un riconoscitore della voce e valuta le scene rappresentative.
-  È adatta ai video con parlato chiaro e testi leggibili.
-- **Approfondita** confronta due letture della voce, attenua la musica quando
-  le letture non concordano, sincronizza le parole con il video e approfondisce
-  scritte, tabelle e fotogrammi. Può recuperare dettagli nei passaggi difficili
-  e scartare quelli che restano incerti. Richiede più tempo.
+Both modes compare speech with on-screen text and scenes to identify background
+lyrics and unrelated speech. They check the summary, points and lists against
+the supplied evidence. Runtime depends on audio quality, scene count, information
+density and video length. The limit is 512 MB and 15 minutes per video. Instagram
+posts are limited to 20 items, 512 MB total and 15 minutes of combined video.
+For a local file without a source link, paste a description if you want it
+included.
 
-Entrambe consultano immagini, parlato e descrizione e verificano la
-corrispondenza di riassunto, punti ed elenchi con il contenuto. La durata
-dipende dalla qualità dell’audio, dal numero di scene e dalla densità delle
-informazioni, oltre che dalla lunghezza del video.
+## Send links from your phone with Telegram
 
-I link brevi TikTok vengono riconosciuti anche quando aprono caroselli di foto.
-L’analisi dei caroselli TikTok considera le foto e la descrizione del post.
+1. Create a dedicated bot by sending `/newbot` to [@BotFather](https://t.me/BotFather).
+2. Open **Settings → Telegram** in Breviarium. Paste the token and choose
+   **Connect bot**.
+3. Select **Open Telegram** and press **Start**. The private pairing link
+   expires after 15 minutes. Breviarium shows when pairing is complete.
+4. Send the bot a TikTok or Instagram link. It replies to the original
+   message when the video is queued and when the analysis completes, fails or
+   is interrupted. Duplicate submissions return the existing status.
 
-## Invio da telefono con Telegram
+Telegram can hold incoming messages for up to 24 hours while your computer is
+offline. On macOS, **b. → Launch at login** starts Breviarium after you sign
+in. The app picks up waiting messages and acknowledges them in Telegram. It
+must be open on an awake, connected computer to analyze videos or send
+updates. To retry a failed download, send the same link again.
 
-1. In Telegram, crea un bot dedicato inviando `/newbot` a [@BotFather](https://t.me/BotFather).
-2. In breviarium apri **Impostazioni → Telegram**. Incolla il token e premi **Collega bot**.
-3. Seleziona **Apri Telegram** e premi **Avvia** nella chat. Il link di abbinamento
-   è privato e scade dopo 15 minuti. L’app mostra quando il bot è collegato.
-4. Invia al bot un link TikTok o Instagram. La chat risponde al messaggio originale
-   quando il link entra in coda e quando l’analisi finisce, fallisce o viene
-   interrotta. Per i duplicati l’app indica lo stato della voce esistente.
-
-Con il Mac spento o senza connessione, Telegram conserva gli invii fino a 24 ore.
-Dal menu **b. → Avvia al login** puoi far ripartire breviarium al tuo accesso
-a macOS. L’app recupera i messaggi in attesa e conferma l’accodamento in chat.
-Gli avvisi immediati mentre il computer è spento richiederebbero un servizio sempre
-attivo separato. Se un download fallisce, rimanda lo stesso link in chat per
-riprovare nella voce esistente.
-
-Il computer deve essere sveglio, connesso e con Breviarium aperta. Il bot usa
-la coda e la modalità già impostate. Breviarium si collega a Telegram in uscita.
-Nella chat vengono inviati conferme ed esiti, compresi titolo e durata di analisi.
-Video, immagini e appunti seguono il flusso locale. **Scollega bot** rimuove la
-configurazione e le notifiche ancora in attesa su questo computer.
+The bot uses the existing queue and analysis mode. Breviarium connects to
+Telegram outbound and sends acknowledgments and results including title and
+elapsed time. Videos, images and notes are processed locally. **Disconnect bot**
+removes the bot configuration and pending notifications from this computer.
 
 ## Obsidian
 
-Scegli la **cartella principale del vault**, non `.obsidian`.
-La destinazione predefinita è `breviarium/`:
+Choose the root folder of the vault. The default destination and its
+existing folder names are:
 
 ```text
 breviarium/
@@ -154,36 +141,35 @@ breviarium/
     └── …
 ```
 
-Esempio di classificazione nella stessa nota:
-**Gestione della conoscenza → Obsidian, Grafi delle note → Nebula, BRAT**.
-Se un livello non è giustificato viene omesso. Non vengono create note hub vuote.
-Video e caroselli ricevono la stessa classificazione. Per una rassegna,
-il titolo e le etichette coprono le schede pertinenti.
+One note can contain all three levels. For example, **Knowledge management →
+Obsidian, Note graphs → Nebula, BRAT**. An unsupported level is omitted. Videos
+and carousels use the same classification, and collection titles and tags
+cover the relevant entries.
 
-All'esportazione, il modello locale confronta i passaggi della nuova analisi
-con quelli di note già presenti. La nota mostra il motivo di ogni
-collegamento sotto **Collegamenti tematici**. Una categoria o un creator in
-comune da soli non bastano. Il testo delle altre note serve alla ricerca
-dei collegamenti ed è escluso dal riassunto.
+During export, the local model compares passages from the analysis with
+existing notes and records a reason for each link. Sharing a creator or
+category alone is insufficient. Vault text is used for finding related notes.
+The summary is based on the source video and post description.
 
-La relazione è reciproca per le note già gestite da Breviarium. Per le note
-personali o modificate a mano, Obsidian mostra il backlink senza riscrivere
-la nota. Una nuova esportazione conserva i collegamenti già curati.
+Notes managed by Breviarium can receive reciprocal links. Obsidian still
+shows backlinks for personal and manually edited notes, which Breviarium leaves
+intact. Re-exporting keeps existing curated links.
 
-## Sviluppo
+## Development
 
-Interfaccia HTML/CSS/JavaScript senza compilazione; Python, SQLite e Swift.
-Il codice è organizzato in [moduli](docs/ARCHITECTURE.md); installatori e build
-sono inclusi. Modelli ed eseguibili scaricati vengono ricreati localmente.
+The interface uses HTML, CSS and JavaScript. The application uses Python,
+SQLite and Swift. See the [architecture](docs/ARCHITECTURE.md) for the module
+layout. Installers rebuild or download the necessary components locally.
 
 ```sh
 python3 -m unittest discover -s tests -v
 python3 resources/build_app.py
 ```
 
-I test nativi completi richiedono i componenti locali installati. CI esegue la
-parte portabile senza scaricare pesi ML. Vedi [sicurezza](SECURITY.md),
-[contributi](CONTRIBUTING.md) e [componenti terzi](THIRD_PARTY_NOTICES.md).
+Native OCR and image tests require the installed components. GitHub Actions
+runs portable and security tests without downloading model weights. See
+[security](SECURITY.md), [contributing](CONTRIBUTING.md) and
+[third-party components](THIRD_PARTY_NOTICES.md).
 
-Il codice è [riservato](LICENSE). Le dipendenze e i modelli mantengono
-le licenze dei rispettivi autori.
+The [license](LICENSE) reserves rights to the application code. Dependencies
+and models retain their respective licenses.

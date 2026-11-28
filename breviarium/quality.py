@@ -188,7 +188,7 @@ def chunks_from_wave(path, temp, seconds=24):
 
 def enhanced_speech(model, source, temp, cancel, progress):
     paths = model.paths
-    progress("audio", 16, "Prima lettura del parlato e controllo dei passaggi difficili…")
+    progress("audio", 16, "Reading speech and checking difficult passages…")
     # The independent Whisper reading runs without an MLX model resident in RAM.
     model.release()
     warnings = []
@@ -206,7 +206,7 @@ def enhanced_speech(model, source, temp, cancel, progress):
         progress(
             "audio",
             20 + int(10 * i / max(1, len(chunks))),
-            f"Ascolto accurato · {i + 1} di {len(chunks)}",
+            f"Detailed speech recognition · {i + 1} of {len(chunks)}",
         )
         try:
             result = model.call("asr", {"audio": chunk["path"]}, cancel=cancel)
@@ -234,7 +234,7 @@ def enhanced_speech(model, source, temp, cancel, progress):
             progress(
                 "audio",
                 31,
-                f"Riduzione della musica nei passaggi dubbi · {i + 1} di {len(difficult)}",
+                f"Reducing music in unclear passages · {i + 1} of {len(difficult)}",
             )
             destination = temp / f"isolata-{i:04d}"
             destination.mkdir()
@@ -280,7 +280,7 @@ def enhanced_speech(model, source, temp, cancel, progress):
             if chunk.get("isolated"):
                 comparison = temp / f"confronto-{i:04d}"
                 comparison.mkdir()
-                progress("audio", 32, f"Controllo della voce isolata · {i + 1} di {len(difficult)}")
+                progress("audio", 32, f"Checking isolated speech · {i + 1} of {len(difficult)}")
                 try:
                     second, _ = speech(paths, chunk["isolated"], comparison, cancel)
                     chunk["clean_reference"] = " ".join(s["text"] for s in second)
@@ -324,7 +324,7 @@ def enhanced_speech(model, source, temp, cancel, progress):
             warnings.append(
                 f"{timestamp(chunk['start'])}: alcune parole richiedono un controllo sull’audio."
             )
-        progress("audio", 34, f"Associazione delle parole al video · {i + 1} di {len(chunks)}")
+        progress("audio", 34, f"Aligning words to the video · {i + 1} of {len(chunks)}")
         words = []
         try:
             words = model.call(
@@ -375,7 +375,7 @@ def enhanced_speech(model, source, temp, cancel, progress):
 
 def fast_speech(model, source, temp, cancel, progress):
     """One specialist reading; bounded segments, no always-on second ASR or aligner."""
-    progress("audio", 16, "Riconoscimento rapido del parlato…")
+    progress("audio", 16, "Starting quick speech recognition…")
     command(
         [
             model.paths["ffmpeg"],
@@ -400,7 +400,7 @@ def fast_speech(model, source, temp, cancel, progress):
         progress(
             "audio",
             20 + int(15 * index / max(1, len(chunks))),
-            f"Ascolto · {index + 1} di {len(chunks)}",
+            f"Reading speech · {index + 1} of {len(chunks)}",
         )
         response = model.call("asr", {"audio": chunk["path"]}, cancel=cancel)
         text = str(response.get("text", "")).strip()
@@ -437,7 +437,7 @@ def read_video_audio(model, source, temp, root, cancel, progress, fast):
             sources, warnings = reader(model, source, temp, cancel, progress)
         except ProcessingError:
             model.release()
-            progress("audio", 36, "Nuova lettura con il riconoscitore Whisper…")
+            progress("audio", 36, "Running another speech pass with Whisper…")
             sources, warnings = speech(paths, source, temp, cancel)
             warnings.append("Il riconoscitore principale si è fermato. È stata usata la lettura di Whisper.")
     else:
@@ -541,7 +541,7 @@ def screen_audio(model, audio, visual, cancel, progress):
                 "onscreen": samples(text for _, text in values[left:right]),
                 "written_topic": written_context.get(media, []),
             })
-        progress("audio_filter", 75, "Distinzione fra parlato e musica di sottofondo…")
+        progress("audio_filter", 75, "Separating speech from background music…")
         try:
             answer = model.chat(
                 "Classifica ogni trascrizione audio del video. Usa le scritte e le scene vicine, "
@@ -638,7 +638,7 @@ def review_spoken_topics(model, audio, written_context, cancel, progress):
     for offset in range(0, len(candidates), 6):
         batch = candidates[offset : offset + 6]
         ids = {source["id"] for source in batch}
-        progress("audio_filter", 75, "Controllo della pertinenza del parlato alle scritte…")
+        progress("audio_filter", 75, "Comparing speech with on-screen text…")
         try:
             answer = model.chat(
                 "Compare the subjects being intentionally taught or described on screen and in each audio transcript.\n"
@@ -682,7 +682,7 @@ def read_slides(model, selected, cancel, progress, fast=False):
     warnings = []
     for i, frame in enumerate(relevant):
         progress(
-            "frames", 42, f"Lettura delle scritte e delle tabelle · {i + 1} di {len(relevant)}"
+            "frames", 54, f"Reading on-screen text and tables · {i + 1} of {len(relevant)}"
         )
         try:
             output = model.call(
@@ -790,12 +790,13 @@ def describe_fast_frames(model, frames, cancel, progress):
 
     for start in range(0, len(representatives), 4):
         batch = representatives[start : start + 4]
+        read_batch(batch)
+        done = start + len(batch)
         progress(
             "vision",
-            45 + int(28 * start / max(1, len(representatives))),
-            f"Scene principali · {min(start + 4, len(representatives))} di {len(representatives)}",
+            55 + 18 * done // len(representatives),
+            f"Main scenes · {done} of {len(representatives)}",
         )
-        read_batch(batch)
     return details
 
 
@@ -1413,7 +1414,7 @@ def review_lists(model, result, sources, cancel, progress=None):
             progress(
                 "summary",
                 86,
-                f"Selezione degli elenchi pertinenti · {index + 1} di {len(result['lists'])}",
+                f"Selecting supported lists · {index + 1} of {len(result['lists'])}",
             )
         if len(block["items"]) < 2:
             continue
@@ -1489,7 +1490,7 @@ def summarize(model, sources, cancel, progress, fast=False):
     context = [{"id": s["id"], "kind": s["kind"], "text": s["text"][:1400]} for s in context]
     parts = []
     for i, batch in enumerate(batches):
-        progress("summary", 78, f"Organizzazione del contenuto · {i + 1} di {len(batches)}")
+        progress("summary", 78, f"Organizing content · {i + 1} of {len(batches)}")
         payload = model.chat(
             "Prepara un appunto utile sul tema centrale del video. " + LIST_RULES + "\n"
             "La fonte kind=description è la descrizione del post: estrai le informazioni aggiuntive in "
@@ -1547,7 +1548,7 @@ def summarize(model, sources, cancel, progress, fast=False):
                 merged.append(group[0])
                 continue
             allowed = {s for p in group for c in all_claims(p) for s in c["sources"]}
-            progress("summary", 84, "Preparazione di un unico appunto, senza ripetizioni…")
+            progress("summary", 84, "Combining notes and removing repetition…")
             payload = model.chat(
                 "Unisci queste parti dello stesso video in UN SOLO appunto coerente. "
                 "Elimina ripetizioni ma conserva dettagli, numeri e sequenze. Mantieni gli ID originali. "
@@ -1594,7 +1595,7 @@ def summarize(model, sources, cancel, progress, fast=False):
                 c["text"] == original["text"] for b in result["lists"] for c in b["items"]
             )
         payload = {"video_topic": result["title"], "claims": group, "evidence": evidence}
-        progress("summary", 89, "Controllo della corrispondenza tra appunto e video…")
+        progress("summary", 89, "Checking the note against the video…")
         audit = model.chat(
             "Return the indices of ONLY the claims fully supported by their cited evidence. "
             "Reject added information, changed numbers and lost negations. Faithful paraphrases and "

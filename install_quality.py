@@ -79,14 +79,14 @@ def download(url, path, size=None, sha=None):
         if response.returncode == 0:
             break
         if attempt == 7:
-            raise RuntimeError("Download interrotto, riprendi l’installazione: " + path.name)
+            raise RuntimeError("Download interrupted. Run the installer again: " + path.name)
         time.sleep(min(2**attempt, 20))
     if size is not None and part.stat().st_size != size:
-        raise RuntimeError("Download incompleto: " + path.name)
+        raise RuntimeError("Incomplete download: " + path.name)
     if sha and digest(part) != sha:
         part.unlink()
         raise RuntimeError(
-            "Il file non supera il controllo di integrità. Ripeti l’installazione: " + path.name
+            "File integrity check failed. Run the installer again: " + path.name
         )
     part.replace(path)
 
@@ -191,7 +191,7 @@ def main():
 
     def prepare(entry):
         key, repo = entry
-        print("Preparazione " + repo, flush=True)
+        print("Preparing " + repo, flush=True)
         return key, str(snapshot(repo).relative_to(ROOT))
 
     with ThreadPoolExecutor(2) as pool:
@@ -221,7 +221,7 @@ def main():
     with (RUNTIME / "quality-requirements.lock").open("w") as output:
         run([uv, "pip", "freeze", "--python", python], stdout=output, env=env)
     print(
-        "Modelli scaricati. Ora esegui validate_quality.py --activate, oppure usa Installa componenti.command.",
+        "Models downloaded. Run validate_quality.py --activate or open Install components.command.",
         flush=True,
     )
 

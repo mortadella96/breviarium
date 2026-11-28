@@ -1,173 +1,178 @@
 # Changelog
 
+## 0.10.6 — 2026-11-28
+
+- Translated the interface, install and launch tools, and documentation into English.
+- The analysis queue shows an outlined progress bar, the current phase and
+  an estimated percentage based on the work reported by the engine.
+- Frame text recognition reports completed batches. Carousel progress accounts
+  for each asset, and a single attempt keeps its high-water progress value.
+
 ## 0.10.5 — 2026-11-28
 
-- Nell’Archivio compaiono solo Pausa per le analisi in corso e Riprendi per quelle in pausa.
-- La nota mostra il pulsante Apri video originale quando è disponibile il link del post.
-- Su Windows, il salvataggio attende brevemente se un altro processo sta usando il file.
+- Archive shows Pause for running analyses and Resume for paused analyses.
+- Notes with a source URL include an Open original video button.
+- On Windows, saving briefly retries if the destination is temporarily in use.
 
 ## 0.10.4 — 2026-11-28
 
-- Metti in pausa, riprendi o rielabora un’analisi direttamente dall’Archivio.
+- Added pause, resume and reanalysis controls to Archive.
 
 ## 0.10.3 — 2026-11-28
 
-- Su Windows, rinominando una nota Obsidian, i collegamenti Markdown restano relativi al vault.
+- On Windows, renaming an Obsidian note keeps Markdown links relative to the vault.
 
 ## 0.10.2 — 2026-11-28
 
-- Aggiunti i dati dei fusi orari richiesti da Python su Windows.
-- Esportazione Obsidian coerente su macOS e Windows, con supporto per le note già esportate con CRLF.
+- Added timezone data required by Python on Windows.
+- Made Obsidian exports consistent across macOS and Windows, including existing CRLF notes.
 
 ## 0.10.1 — 2026-11-28
 
-- Connessione al motore locale senza proxy.
-- Ripiego su CPU se il motore di base non riesce ad avviarsi con Metal.
-- Verifica SHA-256 dei download del motore di base.
+- Connect to the local engine without a proxy.
+- Fall back to CPU if the base engine cannot start with Metal.
+- Check base engine downloads against pinned SHA-256 digests.
 
 ## 0.10.0 — 2026-11-28
 
-- Prima versione per Windows x64, con analisi Rapida su CPU e archivio locale.
-- Due percorsi di installazione dal README di GitHub, per macOS e Windows.
+- First Windows x64 build, with Quick analysis on the CPU and a local archive.
+- Added separate macOS and Windows installation paths in the GitHub README.
 
 ## 0.9.11 — 2026-11-25
 
-- Rimossa la consultazione online e la sincronizzazione delle analisi.
+- Removed online archive viewing and analysis synchronization.
 
 ## 0.9.10 — 2026-11-25
 
-- Invia le richieste del bot Telegram solo tramite HTTPS diretto.
-- Esclude da Git altre forme di dati locali e file diagnostici.
+- Send Telegram bot requests over direct HTTPS.
+- Exclude additional local data and diagnostic files from Git.
 
 ## 0.9.9 — 2026-11-25
 
-- Corregge la terminologia italiana di avambraccio nei titoli e negli appunti.
-- Conserva esercizio, serie e ripetizioni quando sono esplicitamente abbinati
-  nei titoli e nelle didascalie di una routine per l’avambraccio.
+- Corrected Italian forearm terminology in titles and notes.
+- Kept exercises, sets and reps when headings and captions explicitly associate
+  them in a forearm routine.
 
 ## 0.9.8 — 2026-11-25
 
-- Un controllo dedicato confronta i temi del parlato e delle scritte dopo
-  il riconoscimento acustico. Può escludere voci estranee anche quando
-  sono riconosciute con alta confidenza e senza musica udibile.
+- Added a dedicated comparison of speech and on-screen topics after
+  recognition. It can exclude confidently recognized unrelated voices,
+  including when there is no audible music.
 
 ## 0.9.7 — 2026-11-25
 
-- Il tema espresso dalle scritte guida la selezione dell’audio. Una voce
-  di sottofondo che parla d’altro viene esclusa, anche senza musica o canto.
-- Le note Obsidian già collegate ricevono data e stato nelle proprietà
-  all’avvio, preservando il corpo e le aggiunte personali.
+- On-screen topics guide audio selection. Unrelated background speech can be
+  excluded even without music or singing.
+- On startup, linked Obsidian notes receive updated date and status properties
+  while keeping their body and personal additions.
 
 ## 0.9.6 — 2026-11-25
 
-- Entrambe le modalità confrontano audio, scritte e scene. La classificazione
-  acustica locale e il controllo contestuale escludono il testo della musica
-  di sottofondo. La lettura delle immagini conserva le schermate autonome e
-  cerca scritte anche quando il primo riconoscimento non ne trova.
-- Archivio e note mostrano data e ora dell’ultima analisi riuscita, al secondo.
-  Gli stati degli appunti sono **Pronto** e **Completato** con avvisi consultabili.
-- Le schede dei video falliti mostrano la fase del problema. Il download TikTok
-  distingue accesso, limiti della piattaforma, formati mancanti e problemi di
-  rete. Sono disponibili letture di riserva per audio e fotogrammi.
+- Both modes compare audio, on-screen text and scenes. Local acoustic and
+  contextual checks exclude background lyrics. Image analysis keeps
+  self-contained screens and checks for text even after an empty first pass.
+- Archive and notes show the last successful analysis timestamp to the second.
+  Results show Ready or Completed, with warnings available in the note.
+- Failed videos show the phase of the problem. TikTok retrieval distinguishes
+  sign-in, platform limits, missing formats and network issues. Audio and
+  frame extraction can use fallback methods.
 
 ## 0.9.5 — 2026-11-23
 
-- I titoli rappresentano l’intero video e scartano proposte scollegate,
-  parole isolate su dettagli marginali e frasi troncate.
-- Clic sul titolo per modificarlo. La correzione resta dopo la rielaborazione
-  e aggiorna nome, intestazione e collegamenti della nota esportata in Obsidian.
+- Titles cover the full video and discard unrelated suggestions, isolated
+  minor details and truncated phrases.
+- Select a title to edit it. The change survives reanalysis and updates
+  filenames, headings and links in Obsidian.
 
 ## 0.9.4 — 2026-11-23
 
-- Il titolo dà priorità al tema indicato dal creator quando anche il video lo
-  conferma. Una routine per le gambe può essere identificata come «Leg day» e
-  includere gli attrezzi come dettaglio.
+- Titles prioritize the creator's stated topic when the video supports it.
+  A leg workout can be titled “Leg day” and mention equipment as a detail.
 
 ## 0.9.3 — 2026-11-23
 
-- I titoli delle analisi descrivono il tema complessivo di video e caroselli.
-  Sono ricavati dal riassunto, dai punti e dagli elenchi, con riformulazioni in
-  italiano naturale e un titolo neutro quando il tema non è riconoscibile.
+- Titles represent the overall topic of a video or carousel. They draw on
+  the summary, points and lists, using natural Italian and a neutral
+  fallback when the topic is unclear.
 
 ## 0.9.2 — 2026-11-21
 
-- I caroselli Instagram con musica di sottofondo vengono analizzati quando
-  tutte le foto e i video sono disponibili. La traccia separata non conta
-  come una slide.
+- Analyze Instagram carousels with background music when all photos and videos
+  are available. A separate audio track does not count as a slide.
 
 ## 0.9.1 — 2026-11-20
 
-- I video e i caroselli che richiedono l’accesso a TikTok restano in attesa
-  e tornano in coda dopo un nuovo accesso, insieme alla ricevuta Telegram.
-- I downloader lasciano intatta la sessione TikTok salvata. Le impostazioni
-  riconoscono i file con cookie anonimi o scaduti.
-- Telegram distingue i problemi di recupero del post dagli errori di analisi.
+- TikTok videos and carousels requiring sign-in wait and return to the queue
+  after sign-in, with a Telegram acknowledgment.
+- Downloaders preserve the saved TikTok session. Settings detects anonymous
+  or expired cookie files.
+- Telegram distinguishes post retrieval problems from analysis errors.
 
 ## 0.8.1 — 2026-11-20
 
-- Metti in pausa un’analisi in corso dalla coda o dalla sua scheda. Riprendi dal Mac quando vuoi, anche dopo un riavvio.
+- Pause a running analysis from the queue or its detail page. Resume it on
+  the Mac after a restart if needed.
 
 ## 0.7.2 — 2026-11-19
 
-- Video e caroselli usano macroargomenti coerenti, argomenti specifici e
-  microargomenti ricavati dalla sintesi verificata. Il titolo del carosello
-  rappresenta il contenuto complessivo.
-- Obsidian mostra collegamenti motivati da passaggi delle due note. I
-  collegamenti già curati restano disponibili dopo una nuova esportazione.
-- Le note gestite da Breviarium ricevono il collegamento reciproco. Per le
-  note personali o modificate a mano, Obsidian mostra il backlink.
+- Videos and carousels use consistent broad topics and specific topics and
+  subtopics derived from the checked summary. Carousel titles cover the
+  whole post.
+- Obsidian shows reasons for links based on passages from both notes.
+  Curated links survive re-export.
+- Managed notes receive reciprocal links. Obsidian provides backlinks for
+  personal or manually edited notes.
 
 ## 0.7.1 — 2026-11-19
 
-- I link TikTok che aprono un carosello scaricano le foto in ordine con la
-  descrizione e il creator. Anche i link abbreviati funzionano.
-- Rimandare su Telegram un link fermo al download fa ripartire la stessa voce.
-- Avvio al login di macOS e ricevuta di accodamento per gli invii recuperati
-  dopo lo spegnimento o la perdita di connessione.
+- TikTok carousel links, including short links, retrieve ordered photos
+  with the creator and description.
+- Resending a link on Telegram retries a stalled download in the same entry.
+- Added macOS launch at login and queue acknowledgments for submissions
+  picked up after shutdown or a lost connection.
 
 ## 0.7.0 — 2026-11-18
 
-- Titolo ricavato dall’appunto verificato insieme agli argomenti, con grafia
-  naturale per sigle, nomi propri e maiuscole.
-- La galleria conserva fino a otto immagini che aiutano a capire l’appunto.
-  Scritte e altre evidenze vengono comunque lette prima della selezione.
-- Una sola lettura ottica per immagini byte per byte identiche. I passaggi che
-  falliscono già il controllo letterale vengono esclusi prima del controllo
-  con il modello.
-- Ripristinata la modalità Approfondita dopo lo spostamento della cartella.
-  L’installatore verifica l’avvio di whisper.cpp e può ricompilarlo senza
-  dipendenze legate a un percorso assoluto.
+- Titles and topics come from the checked note, with natural capitalization
+  for acronyms and proper names.
+- The gallery keeps up to eight images that help explain the note. On-screen
+  text and other evidence are read before image selection.
+- OCR reads byte-identical images once. Passages that fail literal checks
+  are removed before model review.
+- Restored Deep mode after moving the project folder. The installer checks
+  whisper.cpp and can rebuild it without dependencies on absolute paths.
 
 ## 0.6.0 — 2026-11-18
 
-- Invio di link TikTok e Instagram dal telefono tramite un bot Telegram dedicato.
-- Abbinamento monouso con un solo account e token conservato sul Mac.
-- Risposta al messaggio originale quando il link entra in coda, per i duplicati e
-  alla conclusione dell’analisi. Le ricevute in attesa riprendono dopo un riavvio.
+- Send TikTok and Instagram links from a phone through a dedicated Telegram bot.
+- Pair one account using a one-use link. The token stays on the Mac.
+- Telegram replies to the original message when queued, for duplicates and
+  when the analysis finishes. Pending replies resume after restart.
 
 ## 0.5.0 — 2026-11-16
 
-- Un unico campo per link TikTok, reel e post Instagram, anche in una coda mista.
-- Foto, video e caroselli misti letti nell’ordine originale, con una sola nota.
-- Descrizione e username Instagram dai metadati del post; nessuna ricerca esterna.
-- Accesso Instagram facoltativo in una finestra dedicata, con sessione locale separata.
-- Duplicati riconosciuti anche tra URL reel e post; controlli sui file dei caroselli
-  e recupero della raccolta completa se la copia locale è incompleta.
-- Foto con riferimenti “Immagine N”, video con tempi locali, duplicati esatti rimossi
-  prima della lettura visiva. Esportazione Obsidian con immagini e tre livelli di argomenti.
-- Recupero media vincolato ai CDN Instagram/Meta, HTTPS e 512 MB complessivi;
-  nessuna analisi parziale per post oltre i 20 elementi o file mancanti.
+- One input for TikTok links, Instagram reels and posts, including a mixed queue.
+- Process photos, videos and mixed carousels in order and produce one note.
+- Read Instagram descriptions and usernames from post metadata.
+- Added optional Instagram sign-in with a separate local session.
+- Detect duplicates across reel and post URLs. Verify carousel files and
+  retrieve the full collection again when the local copy is incomplete.
+- Reference photos by image number and videos by clip-local timestamps.
+  Remove exact duplicates before visual analysis. Export images and three
+  topic levels to Obsidian.
+- Restrict media retrieval to Instagram/Meta CDNs over HTTPS, capped at
+  512 MB. Incomplete posts and posts with more than 20 items are rejected.
 
 ## 0.4.0 — 2026-11-16
 
-- Nome breviarium nell’interfaccia, launcher, componenti e integrazione Obsidian.
-- Interfaccia in bianco, nero e grigi con layout compatto e anteprime delle analisi.
-- Aggiornamento delle descrizioni e della tassonomia senza rianalizzare i video.
-- Protezioni aggiuntive per richieste locali, scritture atomiche e percorsi dei file.
-- Build macOS riproducibile dai sorgenti, documentazione, CI e verifica dipendenze.
+- Adopted the Breviarium name in the interface, launcher, tools and Obsidian.
+- Added a compact grayscale interface with analysis thumbnails.
+- Update descriptions and topics without reanalyzing the video.
+- Added safeguards for local requests, atomic writes and paths.
+- Added reproducible macOS builds, documentation, CI and dependency checks.
 
 ## 0.3.0 — 2026-11-15
 
-- Descrizione TikTok come fonte separata, anche inseribile per i file.
-- Macroargomento, argomenti e microargomenti nella stessa nota.
-- Esportazione Obsidian con nome umano e protezione delle modifiche manuali.
+- Treat TikTok descriptions as a separate source and accept descriptions for files.
+- Include a broad topic, topics and subtopics in the same note.
+- Export readable Obsidian filenames and protect manual edits.

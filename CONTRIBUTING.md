@@ -1,6 +1,6 @@
 # Contributing
 
-This is a private macOS project. Start with [architecture](docs/ARCHITECTURE.md),
+Breviarium runs locally on macOS and Windows. Start with [architecture](docs/ARCHITECTURE.md),
 [installation](docs/INSTALLATION.md), and [security](SECURITY.md).
 
 - Keep TikTok links and video files available.

@@ -41,7 +41,7 @@ def binary_from_zip(name, executable, source):
             package.extractall(extracted)
         binary = next(extracted.rglob(executable), None)
         if binary is None:
-            raise ValueError(f"{executable} non è presente nel pacchetto.")
+            raise ValueError(f"{executable} is missing from the package.")
         relative = binary.relative_to(extracted)
         extracted.rename(destination)
     return destination / relative
@@ -60,13 +60,13 @@ def tesseract_path():
             )
             if {"eng", "ita"}.intersection(result.splitlines()):
                 return Path(candidate).resolve()
-    raise ValueError("Installa Tesseract OCR x64 con i dati di lingua inglese o italiana.")
+    raise ValueError("Install Tesseract OCR x64 with English or Italian language data.")
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check-tools", action="store_true",
-                        help="Verifica i motori Windows, senza scaricare i modelli.")
+                        help="Check the Windows engines without downloading models.")
     options = parser.parse_args()
     if sys.platform != "win32" or platform.machine().lower() not in ("amd64", "x86_64"):
         parser.exit(1, "Questo installatore richiede Windows x64.\n")
@@ -92,7 +92,7 @@ def main():
     speech = models / "ggml-small.bin"
     vision = models / "Qwen3-VL-2B-Instruct-Q4_K_M.gguf"
     projector = models / "mmproj-F16.gguf"
-    print("Scaricamento dei modelli locali (circa 2,4 GB)…", flush=True)
+    print("Downloading local models (about 2.4 GB)…", flush=True)
     download_verified(speech, *SPEECH)
     download_verified(vision, *VISION_MODEL)
     download_verified(projector, *VISION_PROJECTOR)
@@ -107,7 +107,7 @@ def main():
         for key, value in paths.items()
     }, indent=2), encoding="utf-8")
     temporary.replace(config)
-    print("Installazione completata. Apri Avvia breviarium Windows.cmd.")
+    print("Installation complete. Open Launch Breviarium Windows.cmd.")
 
 
 if __name__ == "__main__":

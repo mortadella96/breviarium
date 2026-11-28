@@ -31,7 +31,7 @@ class QualityModels:
         self.status = {
             "ready": False,
             "state": "checking",
-            "message": "Controllo dei modelli locali…",
+            "message": "Checking local models…",
         }
         self.guard = threading.RLock()
         self.process = None
@@ -72,13 +72,13 @@ class QualityModels:
             self.status = {
                 "ready": True,
                 "state": "ready",
-                "message": "Qualità avanzata · tutti i modelli sul tuo Mac",
+                "message": "Advanced processing · all models are on this Mac",
             }
         except (OSError, ValueError, TypeError):
             self.status = {
                 "ready": False,
                 "state": "missing",
-                "message": "Completa l’installazione dei modelli per la qualità avanzata.",
+                "message": "Finish installing the models for advanced processing.",
             }
 
     @contextlib.contextmanager
@@ -154,7 +154,7 @@ class QualityModels:
             if message is None:
                 self.release()
                 raise ProcessingError(
-                    "Il modello locale si è fermato. Chiudi le app più pesanti e riprova.",
+                    "The local model stopped. Close memory-intensive apps and retry.",
                     code="model_stopped",
                 )
             if message.get("error"):
@@ -162,13 +162,13 @@ class QualityModels:
                 mode = self.mode
                 self.release()
                 raise ProcessingError(
-                    f"Il componente {mode} non ha completato l’elaborazione ({kind}). Puoi riprovare.",
+                    f"The {mode} component did not finish processing ({kind}). You can retry.",
                     code="model_component",
                 )
             return message
         self.release()
         raise ProcessingError(
-            "Il modello locale sta impiegando troppo tempo. L’elaborazione può essere ripetuta.",
+            "The local model timed out. You can retry the analysis.",
             code="timeout",
         )
 
@@ -216,7 +216,7 @@ class QualityModels:
         threading.Thread(target=read, daemon=True).start()
         if self.receive(cancel, timeout=300).get("ready") is not True:
             self.release()
-            raise ProcessingError("Il modello locale non ha completato l’avvio. Puoi riprovare.")
+            raise ProcessingError("The local model did not finish starting. You can retry.")
 
     def call(self, mode, payload, *, cancel=None, timeout=900):
         with self.guard:
@@ -227,7 +227,7 @@ class QualityModels:
                 self.process.stdin.flush()
             except (OSError, ValueError):
                 self.release()
-                raise ProcessingError("Il componente locale si è interrotto. Puoi riprovare.")
+                raise ProcessingError("The local component stopped. You can retry.")
             result = self.receive(cancel, timeout).get("result", {})
             self.metrics.append(
                 {
@@ -275,7 +275,7 @@ class QualityModels:
                 max_tokens = min(4800, max_tokens * 2)
             instructions += "\nIl risultato precedente era incompleto o non conforme. Restituisci soltanto un oggetto JSON completo con tutti i campi richiesti."
         raise ProcessingError(
-            "Il modello non ha restituito un appunto completo e leggibile. Puoi riprovare.",
+            "The model did not return a complete, readable note. You can retry.",
             code="model_output",
         )
 

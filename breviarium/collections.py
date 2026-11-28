@@ -14,7 +14,7 @@ def persist_media(metadata, temp, media, item_id):
     if assets is None:
         assets = [{"path": metadata.get("path", ""), "kind": "video", "index": 1}]
     if not isinstance(assets, list) or not 1 <= len(assets) <= MAX_ASSETS:
-        raise ProcessingError("Il post non contiene una raccolta leggibile.")
+        raise ProcessingError("The post does not contain a readable collection.")
     checked = []
     for index, asset in enumerate(assets, 1):
         path = Path(asset.get("path", ""))
@@ -26,7 +26,7 @@ def persist_media(metadata, temp, media, item_id):
             or asset.get("index") != index
         ):
             raise ProcessingError(
-                "Un file del post non è valido. Nessuna parte è stata analizzata."
+                "A post file is invalid. The analysis did not start."
             )
         checked.append((path, asset["kind"]))
     media = Path(media)
@@ -82,7 +82,7 @@ def read_manifest(source):
         return assets
     except (ValueError, KeyError, TypeError, OSError):
         raise ProcessingError(
-            "Uno dei file del post manca o è cambiato. Aggiungi nuovamente il link per recuperare il post completo."
+            "A file in the post is missing or changed. Add the link again to retrieve the entire post."
         ) from None
 
 
@@ -118,13 +118,18 @@ def read_collection(model, source, temp, root, cancel, progress, fast):
     offset, duration = 0.0, 0.0
     photo_hashes = set()
     advanced = "quality_python" in paths
-    for asset in assets:
+    for position, asset in enumerate(assets):
         if cancel.is_set():
             raise Cancelled()
         index = asset["index"]
         folder = Path(temp) / f"asset-{index:03d}"
         folder.mkdir()
-        progress("read", 15, f"Lettura elemento {index} di {len(assets)}…")
+
+        def asset_progress(stage, percent, message):
+            work = 39 * position + min(39, max(0, percent - 15))
+            progress(stage, 15 + work // len(assets), message)
+
+        asset_progress("read", 15, f"Reading item {index} of {len(assets)}…")
         if asset["kind"] == "image":
             target = folder / "photo.jpg"
             if advanced:
@@ -166,7 +171,7 @@ def read_collection(model, source, temp, root, cancel, progress, fast):
             )
             records = json.loads(output)
             if len(records) != 1:
-                raise ProcessingError("Una fotografia non è leggibile.")
+                raise ProcessingError("Unable to read a photo.")
             record = records[0]
             record.update(
                 file=str(target),
@@ -181,14 +186,14 @@ def read_collection(model, source, temp, root, cancel, progress, fast):
         length, has_audio = inspect_video(paths["ffmpeg"], asset["path"], cancel)
         duration += length
         if duration > 900:
-            raise ProcessingError("I video di questo post superano complessivamente 15 minuti.")
+            raise ProcessingError("This post contains more than 15 minutes of video.")
         if has_audio:
             from .quality import read_video_audio
 
-            progress("audio", 16, f"Ascolto del video {index}…")
+            asset_progress("audio", 16, f"Reading audio from video {index}…")
             try:
                 found, notes = read_video_audio(
-                    model, asset["path"], folder, root, cancel, progress, fast
+                    model, asset["path"], folder, root, cancel, asset_progress, fast
                 )
             except ProcessingError:
                 found, notes = [], [
@@ -208,8 +213,8 @@ def read_collection(model, source, temp, root, cancel, progress, fast):
                     media_index=index,
                 )
                 audio.append(record)
-        progress("frames", 40, f"Lettura delle immagini del video {index}…")
-        found, notes = frames(paths, asset["path"], folder, root, cancel)
+        asset_progress("frames", 40, f"Reading frames from video {index}…")
+        found, notes = frames(paths, asset["path"], folder, root, cancel, asset_progress)
         warnings.extend(f"Video {index}: {note}" for note in notes)
         for record in found:
             local = record["seconds"]
@@ -234,5 +239,5 @@ def read_collection(model, source, temp, root, cancel, progress, fast):
         classified = {f["file"]: f for f in json.loads(metadata.read_text())}
         selected = [classified.get(f["file"], f) for f in selected]
     if not selected:
-        raise ProcessingError("Le immagini del post non sono leggibili.")
+        raise ProcessingError("Unable to read the images in this post.")
     return audio, selected, duration, warnings

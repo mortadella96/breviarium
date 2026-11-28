@@ -118,7 +118,7 @@ class TelegramInboxTests(unittest.TestCase):
         self.inbox.step()
         self.assertEqual(len(self.enqueued), 1)
         self.assertIn(
-            "Recuperato dopo il ritorno online del Mac · In coda", self.api.sent[0]["text"]
+            "Received after reconnecting · Queued", self.api.sent[0]["text"]
         )
 
     def test_resending_failed_download_requeues_same_item(self):
@@ -167,7 +167,7 @@ class TelegramInboxTests(unittest.TestCase):
         self.assertEqual([store.get(i)["platform"] for i in self.enqueued], ["instagram", "tiktok"])
         self.assertTrue(all(store.get(i)["analysis_mode"] == ANALYSIS_MODES[-1] for i in self.enqueued))
         self.assertEqual(len(self.api.sent), 2)
-        self.assertTrue(all("Ricevuto · In coda" in m["text"] for m in self.api.sent))
+        self.assertTrue(all("Received · Queued" in m["text"] for m in self.api.sent))
 
         store.complete(
             self.enqueued[0],
@@ -179,12 +179,12 @@ class TelegramInboxTests(unittest.TestCase):
             },
         )
         store.update(
-            self.enqueued[1], status="failed", message="Accedi a TikTok nelle impostazioni."
+            self.enqueued[1], status="failed", message="Sign in nelle impostazioni."
         )
         self.inbox.step()
         texts = [m["text"] for m in self.api.sent]
-        self.assertIn("✓ Pronto · Argomento del reel · 2 min 05 s", texts[2])
-        self.assertIn("Accedi a TikTok", texts[3])
+        self.assertIn("✓ Ready · Argomento del reel · 2 min 05 s", texts[2])
+        self.assertIn("Sign in", texts[3])
         self.assertNotIn("Testo che deve restare nel Mac.", json.dumps(self.api.sent))
         self.assertTrue(
             all(m["reply_parameters"]["message_id"] == message_id for m in self.api.sent)
@@ -197,7 +197,7 @@ class TelegramInboxTests(unittest.TestCase):
         item_id = self.enqueued[0]
         self.app.store.update(item_id, status="waiting_login", stage="download")
         self.inbox.step()
-        self.assertIn("In attesa di accesso a TikTok", self.api.sent[-1]["text"])
+        self.assertIn("Waiting for TikTok sign-in", self.api.sent[-1]["text"])
         self.inbox = self.make_inbox()
         self.inbox.step()
         self.assertEqual(len(self.api.sent), 2)
@@ -208,7 +208,7 @@ class TelegramInboxTests(unittest.TestCase):
         )
         self.inbox.step()
         self.assertEqual(len(self.api.sent), 3)
-        self.assertIn("✓ Pronto", self.api.sent[-1]["text"])
+        self.assertIn("✓ Ready", self.api.sent[-1]["text"])
         self.assertEqual(self.api.sent[-1]["reply_parameters"]["message_id"], message_id)
         self.assertEqual(self.inbox.state["deliveries"], [])
 
@@ -225,11 +225,11 @@ class TelegramInboxTests(unittest.TestCase):
             },
         )
         self.inbox.step()
-        self.assertIn("Completato · Con avvisi", self.api.sent[-1]["text"])
+        self.assertIn("Completed · With warnings", self.api.sent[-1]["text"])
         self.queue(POST_ALIAS)
         self.assertEqual(self.enqueued, [item_id])
-        self.assertIn("Già presente", self.api.sent[-1]["text"])
-        self.assertIn("Completato · Con avvisi", self.api.sent[-1]["text"])
+        self.assertIn("Already in the archive", self.api.sent[-1]["text"])
+        self.assertIn("Completed · With warnings", self.api.sent[-1]["text"])
 
     def test_outage_and_restart_keep_order_and_do_not_requeue(self):
         self.pair()
@@ -246,8 +246,8 @@ class TelegramInboxTests(unittest.TestCase):
         self.inbox.step()
         self.assertEqual(len(self.enqueued), 1)
         self.assertEqual(len(self.api.sent), 2)
-        self.assertIn("In coda", self.api.sent[0]["text"])
-        self.assertIn("interrotta", self.api.sent[1]["text"])
+        self.assertIn("Queued", self.api.sent[0]["text"])
+        self.assertIn("interrupted", self.api.sent[1]["text"])
         self.assertEqual(self.api.sent[1]["reply_parameters"]["message_id"], message_id)
         self.assertEqual(self.inbox.state["deliveries"], [])
 

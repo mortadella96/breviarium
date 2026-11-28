@@ -64,12 +64,12 @@ def command(args, *, cancel=None, timeout=600, check=True, env=None):
                 if cancel and cancel.is_set():
                     raise Cancelled()
                 raise ProcessingError(
-                    "Questo passaggio ha impiegato troppo tempo. Puoi riprovare.",
+                    "This step timed out. You can retry.",
                     code="timeout",
                 )
     if check and process.returncode:
         raise ProcessingError(
-            "Il componente locale si è fermato durante questo passaggio.",
+            "The local component stopped during this step.",
             code="tool_exit",
         )
     return stdout, stderr, process.returncode
@@ -83,16 +83,16 @@ def inspect_video(ffmpeg, path, cancel=None):
     match = re.search(r"Duration:\s*(\d+):(\d+):(\d+(?:\.\d+)?)", text)
     if not match or not re.search(r"Stream[^\n]*Video:", text):
         raise ProcessingError(
-            "Il file non è un video leggibile. Prova un file MP4, MOV o WebM.", code="invalid_media"
+            "Unable to read the video file. Try MP4, MOV or WebM.", code="invalid_media"
         )
     duration = int(match[1]) * 3600 + int(match[2]) * 60 + float(match[3])
     if duration > 900:
         raise ProcessingError(
-            "Questa versione elabora video fino a 15 minuti. Dividi il video in parti più brevi.",
+            "Breviarium processes videos up to 15 minutes long. Split this video into shorter clips.",
             code="duration_limit",
         )
     if duration <= 0:
-        raise ProcessingError("Il video risulta vuoto.", code="invalid_media")
+        raise ProcessingError("The video is empty.", code="invalid_media")
     return duration, bool(re.search(r"Stream[^\n]*Audio:", text))
 
 
@@ -180,13 +180,13 @@ def speech(paths, source, temp, cancel):
     return sources, warnings
 
 
-def frames(paths, source, temp, root, cancel):
+def frames(paths, source, temp, root, cancel, progress=None):
     directory = temp / "frames"
     directory.mkdir()
     warnings = []
     if "quality_python" in paths:
         try:
-            return quality_frames(paths, source, directory, root, cancel)
+            return quality_frames(paths, source, directory, root, cancel, progress)
         except ProcessingError:
             # OpenCV may fail on a file or codec that FFmpeg can still read.
             shutil.rmtree(directory)
@@ -216,9 +216,9 @@ def frames(paths, source, temp, root, cancel):
     times = [float(t) for t in re.findall(rb"\bpts_time:([\d.]+)", stderr)]
     files = sorted(directory.glob("*.jpg"))
     if not files:
-        raise ProcessingError("Non è stato possibile leggere le immagini del video.")
+        raise ProcessingError("Unable to read frames from the video.")
     records = read_candidate_text(
-        [{"file": str(file)} for file in files], vision_reader(paths, root), cancel
+        [{"file": str(file)} for file in files], vision_reader(paths, root), cancel, progress
     )
     selected = []
     for index, record in enumerate(records):
@@ -247,12 +247,12 @@ def vision_reader(paths, root):
     vision = root / "runtime/vision"
     if not vision.is_file():
         raise ProcessingError(
-            "Manca il lettore locale delle immagini. Esegui l’installazione dei componenti."
+            "The local image reader is missing. Run the component installer."
         )
     return [vision]
 
 
-def read_candidate_text(candidates, reader, cancel):
+def read_candidate_text(candidates, reader, cancel, progress=None):
     # Byte-identical frames have the same OCR text, boxes, hash and confidence.
     # Keep each frame's own timestamp and scene, including repeated slides.
     keys = {}
@@ -274,13 +274,19 @@ def read_candidate_text(candidates, reader, cancel):
         output, _, _ = command([*reader, *[file for _, file in batch]], cancel=cancel, timeout=300)
         read = json.loads(output)
         if len(read) != len(batch):
-            raise ProcessingError("La lettura delle scritte nelle immagini è incompleta.")
+            raise ProcessingError("On-screen text recognition did not finish.")
         for (key, _), record in zip(batch, read):
             observations[key] = {k: v for k, v in record.items() if k != "file"}
+        if progress:
+            count = len(observations)
+            progress(
+                "frames", 40 + 14 * count // len(unique),
+                f"Reading on-screen text · {count} of {len(unique)} frames",
+            )
     return [dict(c, **observations[keys[c["file"]]]) for c in candidates]
 
 
-def quality_frames(paths, source, directory, root, cancel):
+def quality_frames(paths, source, directory, root, cancel, progress=None):
     command(
         [paths["quality_python"], root / "resources/frame_candidates.py", source, directory],
         cancel=cancel,
@@ -288,8 +294,8 @@ def quality_frames(paths, source, directory, root, cancel):
     )
     candidates = json.loads((directory / "candidates.json").read_text())
     if not candidates:
-        raise ProcessingError("Non è stato possibile leggere le immagini del video.")
-    records = read_candidate_text(candidates, root / "runtime/vision", cancel)
+        raise ProcessingError("Unable to read frames from the video.")
+    records = read_candidate_text(candidates, root / "runtime/vision", cancel, progress)
     # Similar hashes alone cannot distinguish a repeated slide from a changed diagram.
     selected = deduplicate_frames(paths, records, directory, root, cancel)
     metadata = directory / "selected.json"
@@ -320,5 +326,5 @@ def deduplicate_frames(paths, records, temp, root, cancel, *, gallery=False):
     )
     result = json.loads(metadata.read_text())
     if not isinstance(result, dict) or "frames" not in result:
-        raise ProcessingError("Il controllo delle immagini non è riuscito. Puoi riprovare.")
+        raise ProcessingError("Image analysis failed. You can retry.")
     return result["frames"]

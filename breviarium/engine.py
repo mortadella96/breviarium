@@ -192,7 +192,7 @@ class LocalModel:
         self.status = {
             "ready": False,
             "state": "checking",
-            "message": "Controllo dei componenti locali…",
+            "message": "Checking local components…",
         }
         self.process = None
         self.api_key = secrets.token_hex(24)
@@ -208,7 +208,7 @@ class LocalModel:
                 self.status = {
                     "ready": False,
                     "state": "missing",
-                    "message": "Installa i componenti locali per elaborare i video.",
+                    "message": "Install the local components to analyze videos.",
                 }
                 return
             self.paths = {
@@ -233,27 +233,27 @@ class LocalModel:
                 self.status = {
                     "ready": False,
                     "state": "missing",
-                    "message": "L’installazione dei componenti è incompleta.",
+                    "message": "The local components are not fully installed.",
                 }
                 return
             self.status = {
                 "ready": False,
                 "state": "loading",
-                "message": "Avvio del modello locale per testo e immagini…",
+                "message": "Starting the local text and image model…",
             }
             if not self._start_server(cpu=sys.platform == "win32") and not self.stop_event.is_set():
                 if sys.platform != "darwin":
-                    raise ProcessingError("Il modello locale non si è avviato. Verifica l’installazione.")
-                self.status["message"] = "Avvio del modello locale su CPU…"
+                    raise ProcessingError("The local model failed to start. Check the installation.")
+                self.status["message"] = "Starting the local model on the CPU…"
                 if not self._start_server(cpu=True) and not self.stop_event.is_set():
-                    raise ProcessingError("Il modello locale non si è avviato. Verifica l’installazione.")
+                    raise ProcessingError("The local model failed to start. Check the installation.")
         except Exception as error:
             self.status = {
                 "ready": False,
                 "state": "error",
                 "message": str(error)
                 if isinstance(error, ProcessingError)
-                else "Il motore locale non è disponibile. Controlla l’installazione.",
+                else "The local engine is unavailable. Check the installation.",
             }
 
     def _start_server(self, *, cpu):
@@ -293,7 +293,7 @@ class LocalModel:
                     self.status = {
                         "ready": True,
                         "state": "ready",
-                        "message": "Tutto pronto · elaborazione locale" + (" su CPU" if cpu else ""),
+                        "message": "Ready · local processing" + (" on CPU" if cpu else ""),
                     }
                     return True
             return False
@@ -326,7 +326,7 @@ class LocalModel:
             "chat_template_kwargs": {"enable_thinking": False},
         }
         if self.port is None or not self.status["ready"] or self.stop_event.is_set():
-            raise ProcessingError("Il modello locale non è pronto.")
+            raise ProcessingError("The local model is not ready.")
         try:
             # Use a direct loopback connection, independent of system proxies and redirects.
             with contextlib.closing(HTTPConnection("127.0.0.1", self.port, timeout=480)) as conn:
@@ -336,19 +336,19 @@ class LocalModel:
                 )
                 with conn.getresponse() as response:
                     if response.status != 200:
-                        raise ProcessingError("Il motore locale ha rifiutato la richiesta.")
+                        raise ProcessingError("The local engine rejected the request.")
                     payload = json.load(response)
             if cancel and cancel.is_set():
                 raise Cancelled()
             choice = payload["choices"][0]
             if choice.get("finish_reason") == "length":
                 raise ProcessingError(
-                    "La sintesi non è stata completata dal modello locale. Puoi riprovare."
+                    "The local model did not complete the summary. You can retry."
                 )
             return json.loads(choice["message"]["content"])
         except (OSError, HTTPException, ValueError, KeyError, IndexError) as error:
             raise ProcessingError(
-                "Il modello locale non ha restituito una risposta leggibile. Puoi riprovare."
+                "The local model did not return a readable response. You can retry."
             ) from error
 
     @staticmethod
@@ -402,7 +402,7 @@ class Worker:
                 status="queued",
                 progress=0,
                 stage="queued",
-                message="In coda",
+                message="Queued",
                 queued_at=now(),
                 started_at=None,
                 finished_at=None,
@@ -422,7 +422,7 @@ class Worker:
                     self.store.update(
                         item_id,
                         status="interrupted",
-                        message="Rimosso dalla coda",
+                        message="Removed from the queue",
                         finished_at=now(),
                     )
         return bool(flag)
@@ -435,7 +435,7 @@ class Worker:
                 return False
             if item["status"] != "running":
                 return False
-            self.store.update(item_id, status="pausing", message="Messa in pausa…")
+            self.store.update(item_id, status="pausing", message="Pausing…")
             flag.set()
             return True
 
@@ -502,12 +502,12 @@ class Worker:
                             self.store.update(
                                 item_id,
                                 status="interrupted",
-                                message="Elaborazione interrotta. Puoi riprovare.",
+                                message="Analysis interrupted. You can retry.",
                             )
                             self.store.event(
                                 item_id,
                                 "interrupted",
-                                "Elaborazione interrotta. Il risultato precedente, se presente, è conservato.",
+                                "Analysis interrupted. Any previous result was kept.",
                             )
                     elif isinstance(error, TikTokLoginRequired):
                         self.store.update(item_id, status="waiting_login", message=TIKTOK_LOGIN)
@@ -516,7 +516,7 @@ class Worker:
                         message = (
                             str(error)
                             if isinstance(error, ProcessingError)
-                            else "L’elaborazione non è riuscita. Puoi riprovare o caricare un altro file."
+                            else "Analysis failed. Retry or upload another file."
                         )
                         self.store.update(
                             item_id, status="failed", message=message,
@@ -531,7 +531,7 @@ class Worker:
                         self.store.update(
                             item_id,
                             status="paused",
-                            message="In pausa. Riprendi quando vuoi.",
+                            message="Paused. Resume when you are ready.",
                         )
                 self.queue.task_done()
 
@@ -544,13 +544,15 @@ class Worker:
             )
         self.current_stage = stage
         self.stage_started = stamp
-        self.store.update(item_id, stage=stage, progress=percent, message=message)
+        self.attempt_progress = max(self.attempt_progress, min(99, percent))
+        self.store.update(item_id, stage=stage, progress=self.attempt_progress, message=message)
 
     def process(self, item_id, cancel):
         self.attempt_started = time.monotonic()
         self.stage_started = self.attempt_started
         self.current_stage = "preparation"
         self.stage_times = {}
+        self.attempt_progress = 0
         self.store.update(
             item_id, started_at=now(), finished_at=None, elapsed_seconds=0, elapsed_estimated=0
         )
@@ -583,7 +585,7 @@ class Worker:
                 except ProcessingError:
                     source = None
             if not source or not source.is_file():
-                self.progress(item_id, "download", 5, "Recupero del contenuto dal link…")
+                self.progress(item_id, "download", 5, "Retrieving content from the link…")
                 cookie = cookie_path(self.data, platform_for_url(item["source_url"]))
                 output, errors, code = command(
                     [
@@ -604,7 +606,7 @@ class Worker:
                         message = failure["error"]
                     except (ValueError, KeyError, IndexError, TypeError):
                         failure = {}
-                        message = "Il video non è recuperabile dal link. Puoi riprovare o caricare il file nella stessa analisi."
+                        message = "Unable to retrieve the video. Retry or upload the file to this analysis."
                     if failure.get("code") == "tiktok_login":
                         raise TikTokLoginRequired(TIKTOK_LOGIN)
                     raise ProcessingError(message, code=failure.get("code") or "download_response")
@@ -614,7 +616,7 @@ class Worker:
                         raise ValueError("Expected media metadata object")
                 except ValueError as error:
                     raise ProcessingError(
-                        "Il download non ha restituito un file leggibile. Puoi riprovare o usare il file del video.",
+                        "The download did not produce a readable file. Retry or upload the video file.",
                         code="download_response",
                     ) from error
                 source = persist_media(metadata, temp, self.data / "media", item_id)
@@ -660,13 +662,13 @@ class Worker:
                         item_id,
                         status="duplicate",
                         duplicate_of=duplicate["id"],
-                        message="Questo video è già nell’archivio.",
+                        message="This video is already in the archive.",
                         progress=0,
                     )
                     self.store.event(
                         duplicate["id"],
                         "duplicate",
-                        "Video già presente: apri il risultato esistente o rielaboralo.",
+                        "Video already in the archive. Open the existing result or reanalyze it.",
                     )
                     return
             item = self.store.get(item_id)
@@ -675,7 +677,7 @@ class Worker:
                 and item.get("description_origin") != "manual"
                 and not item.get("description_checked_at")
             ):
-                self.progress(item_id, "download", 10, "Lettura della descrizione del post…")
+                self.progress(item_id, "download", 10, "Reading the post description…")
                 cookie = cookie_path(self.data, platform_for_url(item["source_url"]))
                 try:
                     output, _, code = command(
@@ -693,7 +695,7 @@ class Worker:
                         check=False,
                     )
                     if code:
-                        raise ProcessingError("Descrizione non disponibile")
+                        raise ProcessingError("Description unavailable")
                     metadata = json.loads(output)
                     self.store.update(
                         item_id,
@@ -726,11 +728,11 @@ class Worker:
             else:
                 from .quality import read_video_audio
 
-                self.progress(item_id, "read", 12, "Lettura del video…")
+                self.progress(item_id, "read", 12, "Reading the video…")
                 duration, has_audio = inspect_video(paths["ffmpeg"], source, cancel)
                 audio = []
                 if has_audio:
-                    self.progress(item_id, "audio", 16, "Ascolto dell’audio in locale…")
+                    self.progress(item_id, "audio", 16, "Reading audio locally…")
                     try:
                         audio, audio_warnings = read_video_audio(
                             self.model, source, temp, self.root, cancel,
@@ -742,8 +744,11 @@ class Worker:
                         warnings.append(
                             "La lettura dell’audio si è interrotta. L’appunto usa le scritte e le immagini."
                         )
-                self.progress(item_id, "frames", 40, "Lettura delle immagini e delle scritte…")
-                selected, frame_warnings = frames(paths, source, temp, self.root, cancel)
+                self.progress(item_id, "frames", 40, "Reading images and on-screen text…")
+                selected, frame_warnings = frames(
+                    paths, source, temp, self.root, cancel,
+                    lambda stage, percent, message: self.progress(item_id, stage, percent, message),
+                )
                 warnings += frame_warnings
             if advanced:
                 from .quality import read_slides
@@ -772,10 +777,10 @@ class Worker:
                 self.progress(
                     item_id,
                     "vision",
-                    74 if fast_details is not None else 45 + int(30 * i / max(1, len(selected))),
-                    f"Integrazione delle scritte · {i + 1} di {len(selected)}"
+                    74 if fast_details is not None else 55 + int(20 * i / len(selected)),
+                    f"Combining on-screen text · {i + 1} of {len(selected)}"
                     if fast_details is not None
-                    else f"Esame delle immagini · {i + 1} di {len(selected)}",
+                    else f"Examining images · {i + 1} of {len(selected)}",
                 )
                 cached = (
                     next(
@@ -908,9 +913,9 @@ class Worker:
             )
             if not sources:
                 raise ProcessingError(
-                    "Non è stato possibile comprendere audio o immagini del video."
+                    "Unable to interpret the audio or images in the video."
                 )
-            self.progress(item_id, "summary", 76, "Preparazione di riassunto, punti ed elenchi…")
+            self.progress(item_id, "summary", 76, "Preparing the summary, key points and lists…")
             # Summarize bounded evidence batches so long videos cannot silently overflow context.
             batches, batch, chars = [], [], 0
             for evidence in sources:
@@ -984,7 +989,7 @@ class Worker:
             ):
                 from .quality import choose_note_title, organize_topics
 
-                self.progress(item_id, "summary", 92, "Scelta del titolo e degli argomenti…")
+                self.progress(item_id, "summary", 92, "Choosing the title and topics…")
                 try:
                     result = organize_topics(
                         self.model,
@@ -1017,7 +1022,7 @@ class Worker:
                 )
             if cancel.is_set() or self.store.get(item_id).get("deleted_at"):
                 raise Cancelled()
-            self.progress(item_id, "saving", 95, "Salvataggio dell’appunto e delle immagini…")
+            self.progress(item_id, "saving", 95, "Saving the note and images…")
             lookup = {f["file"]: f for f in selected}
             gallery = [
                 dict(
@@ -1129,7 +1134,7 @@ class Worker:
                 self.store.event(
                     item_id,
                     "export_error",
-                    "Appunto salvato nell’archivio, ma l’invio a Obsidian non è riuscito. Puoi riprovare.",
+                    "The note was saved in the archive. Export to Obsidian failed and can be retried.",
                 )
 
     def stop(self):

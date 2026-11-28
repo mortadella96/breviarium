@@ -22,12 +22,12 @@ class InstagramError(Exception):
 def failure_message(text):
     text = str(text).lower()
     if any(w in text for w in ("certificate", "ssl", "cert_verify")):
-        return "La connessione sicura a Instagram non è riuscita. Controlla i certificati del Mac."
+        return "The secure connection to Instagram failed. Check your system certificates."
     if any(w in text for w in ("429", "rate limit", "too many")):
-        return "Instagram sta limitando le richieste. Attendi e riprova più tardi."
+        return "Instagram is rate-limiting requests. Wait and try again later."
     if any(w in text for w in ("timeout", "timed out", "connection", "resolve")):
-        return "Instagram non risponde. Controlla la connessione e riprova."
-    return "Instagram richiede l’accesso oppure il post non è disponibile. Accedi a Instagram nelle impostazioni e riprova."
+        return "Instagram is not responding. Check your connection and retry."
+    return "Instagram requires sign-in or the post is unavailable. Sign in from Settings and retry."
 
 
 def allowed_asset_url(url, domains=("cdninstagram.com", "fbcdn.net")):
@@ -50,7 +50,7 @@ def allowed_asset_url(url, domains=("cdninstagram.com", "fbcdn.net")):
 
 def parse_gallery(messages, url):
     if not isinstance(messages, list):
-        raise InstagramError("Risposta Instagram incomprensibile.")
+        raise InstagramError("Unable to read the Instagram response.")
     metadata = {}
     assets = []
     standalone_audio = 0
@@ -68,7 +68,7 @@ def parse_gallery(messages, url):
                 continue
             if data.get("num", len(assets) + 1) != len(assets) + 1:
                 raise InstagramError(
-                    "L’ordine del post Instagram è incompleto. Riprova: nessuna parte è stata analizzata."
+                    "The Instagram post is missing ordered items. Retry to analyze the entire post."
                 )
             metadata.update(data)
             extension = str(data.get("extension", "")).lower()
@@ -88,11 +88,11 @@ def parse_gallery(messages, url):
             )
     if not assets:
         raise InstagramError(
-            "Instagram richiede l’accesso oppure il post non è disponibile. Accedi a Instagram nelle impostazioni e riprova."
+            "Instagram requires sign-in or the post is unavailable. Sign in from Settings and retry."
         )
     if len(assets) > MAX_ASSETS:
         raise InstagramError(
-            "Questo post supera il limite di 20 elementi: nessuna parte è stata analizzata."
+            "The post exceeds the 20-item limit. The analysis did not start."
         )
     code = (
         metadata.get("post_shortcode")
@@ -104,14 +104,14 @@ def parse_gallery(messages, url):
         or not code
         or canonical_post("https://www.instagram.com/p/" + code + "/") != "instagram:" + code
     ):
-        raise InstagramError("Identificativo del post Instagram non valido.")
+        raise InstagramError("Invalid Instagram post ID.")
     requested = instagram_post_code(url)
     if requested and requested != code:
-        raise InstagramError("Instagram ha restituito un post diverso da quello richiesto.")
+        raise InstagramError("Instagram returned a different post than requested.")
     count = metadata.get("count")
     if count is not None and count != len(assets) + standalone_audio:
         raise InstagramError(
-            "Il post Instagram è incompleto. Nessuna parte è stata analizzata: riprova."
+            "The Instagram post is incomplete. Retry to analyze the entire post."
         )
     caption = metadata.get("description") or ""
     if not isinstance(caption, str):
@@ -161,7 +161,7 @@ def extract_metadata(url, destination, cookies=None):
         text = result.stderr.decode(errors="replace").lower()
         if "missing media in post" in text:
             raise InstagramError(
-                "Instagram non ha fornito tutti gli elementi del post. Riprova: nessuna parte è stata analizzata."
+                "Instagram did not return every item. Retry to analyze the entire post."
             )
         if result.returncode:
             raise InstagramError(failure_message(text))
@@ -190,7 +190,7 @@ def download_assets(
             target = Path(destination) / f"source-{asset['index']:03d}.{asset['extension']}"
             for redirect in range(6):
                 if not allowed(url):
-                    raise InstagramError(f"Il file {platform} punta a un indirizzo non consentito.")
+                    raise InstagramError(f"The {platform} file points to a disallowed URL.")
                 with session.get(
                     url, stream=True, allow_redirects=False, timeout=(15, 30)
                 ) as response:
@@ -201,18 +201,18 @@ def download_assets(
                         continue
                     if response.status_code != 200:
                         raise InstagramError(
-                            f"{platform} non permette di recuperare tutti i file del post. Rileggi il link dopo l’accesso."
+                            f"Unable to retrieve all files from {platform}. Sign in and retry the link."
                         )
                     mime = response.headers.get("Content-Type", "").split(";", 1)[0].lower()
                     if not (
                         mime.startswith(asset["kind"] + "/") or mime == "application/octet-stream"
                     ):
                         raise InstagramError(
-                            f"{platform} non ha restituito un file multimediale leggibile."
+                            f"{platform} did not return a readable media file."
                         )
                     length = response.headers.get("Content-Length", "")
                     if length.isdecimal() and total + int(length) > MAX_BYTES:
-                        raise InstagramError("Il post supera il limite complessivo di 512 MB.")
+                        raise InstagramError("The post exceeds the total limit of 512 MB.")
                     with target.open("wb") as output:
                         for chunk in response.iter_content(1024 * 1024):
                             if not chunk:
@@ -220,19 +220,19 @@ def download_assets(
                             total += len(chunk)
                             if total > MAX_BYTES:
                                 raise InstagramError(
-                                    "Il post supera il limite complessivo di 512 MB."
+                                    "The post exceeds the total limit of 512 MB."
                                 )
                             output.write(chunk)
                     if not target.stat().st_size:
                         raise InstagramError(
-                            f"{platform} ha restituito un file vuoto. Nessuna parte è stata analizzata."
+                            f"{platform} returned an empty file. The analysis did not start."
                         )
                     downloaded.append(
                         {"path": str(target), "kind": asset["kind"], "index": asset["index"]}
                     )
                     break
             else:
-                raise InstagramError("Troppi reindirizzamenti durante il recupero del post.")
+                raise InstagramError("Too many redirects while retrieving the post.")
         return downloaded
     except Exception:
         for p in Path(destination).glob("source-*"):

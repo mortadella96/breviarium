@@ -211,19 +211,23 @@ input[type=checkbox] { accent-color: var(--accent); margin-top: 2px; width: 15px
 .queue-entry { display: flex; align-items: center; gap: 17px; padding: 22px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
 .queue-entry.running { border-color: #717171; background: #2b2b2b; }
 .queue-position { color: var(--accent); font: 13px ui-monospace,monospace; min-width: 27px; }
-.queue-entry .item-info { cursor: pointer; }
+.queue-item-link { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; }
 .queue-entry .item-info strong { white-space: normal; line-height: 1.5; }
 .queue-entry .timer { font-size: 14px; }
 .queue-action { flex: 0 0 auto; min-height: 30px; padding: 5px 10px; }
 .queue-remove { flex: 0 0 29px; width: 29px; height: 29px; background: transparent; border: 1px solid #5d5d5d; border-radius: 4px; color: var(--muted); }
-.queue-progress { height: 3px; background: #484848; margin-top: 11px; border-radius: 3px; overflow: hidden; }
-.queue-progress>span { height: 100%; background: var(--accent); display: block; }
+.queue-progress { display: flex; align-items: center; gap: 9px; margin-top: 9px; }
+.queue-progress>span { color: var(--text); font: 12px ui-monospace, monospace; min-width: 4ch; text-align: right; }
 .queue-add { margin-top: 25px; }
 .progress-header { display: flex; justify-content: space-between; gap: 15px; align-items: center; }
 .progress-header h2 { margin: 0; }
 progress { width: 100%; height: 5px; appearance: none; border: 0; border-radius: 5px; margin: 17px 0; }
 progress::-webkit-progress-bar { background: #3a3a3a; border-radius: 5px; }
 progress::-webkit-progress-value { background: var(--accent); border-radius: 5px; }
+.queue-progress progress { flex: 1; min-width: 0; height: 12px; margin: 0; padding: 2px; border: 1px solid #818181; border-radius: 7px; background: #242424; }
+.queue-progress progress::-webkit-progress-bar { background: #242424; border-radius: 4px; }
+.queue-progress progress::-webkit-progress-value { border-radius: 4px; }
+.queue-progress progress::-moz-progress-bar { background: var(--accent); border-radius: 4px; }
 .trash-list { margin-top: 30px; }
 .trash-row { display: flex; align-items: center; gap: 17px; padding: 21px; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; }
 .trash-row strong { flex: 1; font-size: 12px; font-weight: 400; }

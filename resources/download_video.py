@@ -46,24 +46,24 @@ def login_required(error):
 def download_failure(error):
     text = str(error).lower()
     if "impersonate target" in text:
-        return "download_component", "Il componente locale di rete di TikTok non è disponibile."
+        return "download_component", "The local TikTok networking component is unavailable."
     if any(word in text for word in ("certificate", "ssl:", "cert_verify")):
-        return "download_tls", "La connessione sicura a TikTok non è riuscita. Controlla la connessione o la configurazione dei certificati del Mac."
+        return "download_tls", "The secure connection to TikTok failed. Check your connection and system certificates."
     if login_required(error):
         return "tiktok_login", TIKTOK_LOGIN
     if any(word in text for word in ("403", "429", "challenge", "blocked", "captcha")):
-        return "download_blocked", "TikTok sta limitando il recupero automatico. Riprova più tardi oppure aggiorna la sessione TikTok nelle impostazioni."
+        return "download_blocked", "TikTok is limiting automatic retrieval. Try again later or update the TikTok session in Settings."
     if any(word in text for word in ("no video formats", "no formats found", "requested format is not available")):
-        return "download_no_format", "TikTok non offre un formato scaricabile per questo post. Se il video si apre nel browser, prova a caricare il file nella stessa analisi."
+        return "download_no_format", "TikTok does not offer a downloadable format for this post. If it opens in your browser, upload the video file to this analysis."
     if "unable to extract" in text or "unexpected response" in text:
-        return "download_extractor", "Il componente di download non ha riconosciuto la risposta di TikTok. Se il post si apre nel browser, puoi usare il file video nella stessa analisi."
+        return "download_extractor", "Unable to read the TikTok response. If the post opens in your browser, you can upload the video file to this analysis."
     if any(
         word in text for word in ("not available", "not found", "unavailable", "removed", "private video", "404")
     ):
-        return "download_unavailable", "Questo video TikTok non è disponibile: può essere stato rimosso, essere privato o non accessibile dalla tua zona."
+        return "download_unavailable", "This TikTok video is unavailable. It may have been removed or restricted by account or region."
     if any(word in text for word in ("timed out", "timeout", "resolve", "network", "connection")):
-        return "download_network", "TikTok non risponde. Controlla la connessione e riprova dalla stessa scheda."
-    return "download_no_media", "TikTok non ha fornito un video scaricabile. Puoi riprovare o caricare il file nella stessa analisi."
+        return "download_network", "TikTok is not responding. Check your connection and retry from the same analysis."
+    return "download_no_media", "TikTok did not provide a downloadable video. Retry or upload the file to this analysis."
 
 
 def resolve_short_tiktok(ydl, url):
@@ -95,7 +95,7 @@ def main():
         canonical_video(url)
     except ValueError:
         print(
-            json.dumps({"error": "Inserisci un link HTTPS di TikTok o Instagram valido."}),
+            json.dumps({"error": "Enter a valid HTTPS link to TikTok or Instagram."}),
             file=sys.stderr,
         )
         return 2
@@ -113,7 +113,7 @@ def main():
             print(
                 json.dumps(
                     {
-                        "error": "Il post Instagram non è recuperabile. Puoi riprovare dopo l’accesso nelle impostazioni.",
+                        "error": "Unable to retrieve this Instagram post. You can sign in from Settings and retry.",
                         "code": "instagram_download",
                     }
                 ),

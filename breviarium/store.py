@@ -21,9 +21,9 @@ def analysis_datetime(value):
 
 def result_status(has_warnings):
     return (
-        {"status": "review", "message": "Completato con avvisi"}
+        {"status": "review", "message": "Completed with warnings"}
         if has_warnings
-        else {"status": "completed", "message": "Appunto pronto"}
+        else {"status": "completed", "message": "Note ready"}
     )
 
 
@@ -264,7 +264,7 @@ class Store:
             ("description", "description_origin", "description_checked_at", "description_truncated")
         )
         if not values or not set(values) <= allowed:
-            raise ValueError("Aggiornamento non valido")
+            raise ValueError("Invalid update")
         values["updated_at"] = now()
         with self.lock:
             if values.get("result_json") and "manual_title" not in values:
@@ -346,14 +346,14 @@ class Store:
         with self.lock:
             item = self.get(item_id)
             if not item or not item.get("deleted_at"):
-                raise ValueError("Analisi non presente nel cestino.")
+                raise ValueError("The analysis is not in the trash.")
             keys = []
             if item["source_url"]:
                 keys.append(canonical_video(item["source_url"]))
             if item["media_path"] and Path(item["media_path"]).is_file():
                 keys.append("sha256:" + fingerprint(item["media_path"]))
             if any(self.lookup(key) for key in keys):
-                raise ValueError("Questo video è già presente nell’archivio. Apri la sua analisi.")
+                raise ValueError("This video is already in the archive. Open its analysis.")
             for key in keys:
                 self.db.execute("INSERT OR REPLACE INTO source_keys VALUES (?,?)", (key, item_id))
             status = (
@@ -361,7 +361,7 @@ class Store:
                 if item["result"]
                 else "interrupted"
             )
-            self.update(item_id, deleted_at=None, status=status, message="Analisi ripristinata")
+            self.update(item_id, deleted_at=None, status=status, message="Analysis restored")
             return self.get(item_id)
 
     def acknowledge(self):
@@ -386,15 +386,15 @@ class Store:
                     item["id"],
                     status="paused" if pausing else "interrupted",
                     message=(
-                        "In pausa. Riprendi quando vuoi."
+                        "Paused. Resume when you are ready."
                         if pausing
-                        else "Il programma è stato chiuso durante l’elaborazione. Puoi riprovare."
+                        else "Breviarium closed during the analysis. You can retry."
                     ),
                     **timing,
                 )
                 if not pausing:
                     self.event(
-                        item["id"], "interrupted", "Elaborazione interrotta alla chiusura dell’app."
+                        item["id"], "interrupted", "Analysis interrupted when Breviarium closed."
                     )
 
     def close(self):

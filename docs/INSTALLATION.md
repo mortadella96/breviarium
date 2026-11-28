@@ -1,18 +1,21 @@
-# Installazione
+# Install on macOS
 
-## Requisiti
+## Requirements
 
-- Mac Apple Silicon, macOS 14 o successivo; la configurazione locale è stata provata con 8 GB.
-- Python 3.11 o successivo per avviare l’installatore. L’ambiente MLX usa Python 3.13,
-  installato localmente da uv. Non sostituire gli interpreti di macOS.
-- Xcode Command Line Tools per compilare i componenti Swift e whisper.cpp.
-- Connessione durante l’installazione e spazio per diversi GB di modelli.
+- A Mac with Apple silicon and macOS 14 or later. The local stack has been
+  tested with 8 GB of memory.
+- Python 3.11 or later to run the installer. The MLX environment uses Python
+  3.13, installed locally by uv. Keep the system's Python interpreters intact.
+- Xcode Command Line Tools to build the Swift components and whisper.cpp.
+- Internet access during installation and several gigabytes of free space
+  for models.
 
-## Da una copia pulita
+## First installation
 
-1. Scarica lo ZIP con **Code → Download ZIP** dalla pagina della repository, estrailo e apri la cartella.
-2. Esegui `xcode-select --install` se i Command Line Tools non sono presenti.
-3. Apri **Installa componenti.command**, oppure esegui:
+1. Choose **Code → Download ZIP** on the repository page, extract the ZIP and
+   open the project folder.
+2. Run `xcode-select --install` if Command Line Tools are missing.
+3. Open **Install components.command**, or run:
 
    ```sh
    python3 install.py
@@ -20,36 +23,38 @@
    python3 validate_quality.py --activate
    ```
 
-4. Apri **breviarium.app**. Il menu **b.** permette di aprire l’interfaccia o uscire.
-5. In Impostazioni scegli il vault Obsidian, se desideri esportare le note.
+4. Open **breviarium.app**. The **b.** menu opens the interface and lets you
+   quit the app or launch it at login.
+5. In **Settings**, select an Obsidian vault if you want to export notes.
 
-Il launcher viene compilato dai sorgenti. È firmato localmente, non notarizzato
-per distribuzione pubblica. Il codice della repository è completo; modelli,
-strumenti compilati e dati personali sono scaricati o creati sul Mac.
+The launcher is built from source and signed locally. Public distribution
+notarization is not part of this build. The repository contains the
+application code. Models and native components are created or downloaded
+during installation. Personal data is created on your Mac.
 
-## Aggiornamenti
+## Updates
 
-Aggiorna il codice dalla repository, poi esegui
-`python3 resources/build_app.py` e `python3 resources/build_login.py`.
-Mantieni `data/` e `runtime/`: contengono dati e componenti locali esclusi da Git.
-Non installare due copie che scrivono contemporaneamente sullo stesso archivio.
+Quit Breviarium after the current analysis finishes. Update the project
+files, then run `python3 resources/build_app.py` and
+`python3 resources/build_login.py`. Keep `data/` and `runtime/` because
+they contain your archive and installed components. Use one instance for
+each archive.
 
-Per aggiornare soltanto descrizioni e classificazione dei risultati esistenti:
+To update only descriptions and topics for existing results:
 
 ```sh
 python3 scripts/refresh_archive.py --apply --export
 ```
 
-Il comando crea un backup, ignora il cestino e non esegue riconoscimento vocale,
-lettura di fotogrammi o estrazione delle immagini. I file senza descrizione o link
-restano senza informazioni del post; non viene inventato testo mancante.
-Le note modificate manualmente restano protette dalla sovrascrittura.
+The command makes a backup and skips the trash. It uses existing results
+without repeating speech recognition, reading frames or extracting images.
+Entries with no description or source link are left without post
+information. Manually edited notes are protected from overwrites.
 
-## Aggiornamento 0.5: Instagram
+## Upgrading from before 0.5
 
-Riesegui l’installazione dei componenti per installare gallery-dl e costruire anche
-`runtime/breviarium-instagram.app`. Il collegamento sulla Scrivania continua a
-puntare al bundle principale della stessa cartella. I cookie TikTok esistenti
-restano separati dai nuovi cookie Instagram. Completa il login Instagram dalla
-pagina Impostazioni, se richiesto dal post. La migrazione non rianalizza né
-sostituisce le analisi già salvate.
+Run the component installer again to install gallery-dl and build
+`runtime/breviarium-instagram.app`. If you have a Desktop shortcut, keep it
+pointing to the main app bundle in this folder. TikTok and Instagram cookies
+are kept separate. If a post requires sign-in, use the Instagram controls
+in **Settings**. This upgrade preserves existing analyses.

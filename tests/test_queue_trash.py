@@ -58,7 +58,7 @@ class QueueTrashTests(unittest.TestCase):
         self.store.complete(item["id"], {"title": "Risultato", "warnings": ["Avviso"]})
         saved = self.store.get(item["id"])
         self.assertEqual(saved["analyzed_at"], saved["finished_at"])
-        self.assertEqual(saved["message"], "Completato con avvisi")
+        self.assertEqual(saved["message"], "Completed with warnings")
         self.store.update(item["id"], status="queued", stage="queued", finished_at=None)
         self.assertEqual(self.store.get(item["id"])["analyzed_at"], saved["analyzed_at"])
         with self.store.db:
@@ -221,6 +221,23 @@ class QueueTrashTests(unittest.TestCase):
         self.assertTrue(item["finished_at"])
         self.assertGreaterEqual(item["elapsed_seconds"], 0)
         self.assertLess(item["elapsed_seconds"], 2)
+
+    def test_progress_is_monotonic_within_an_attempt_and_resets_for_a_new_attempt(self):
+        item, _ = self.store.add(source_kind="file", title="Example")
+        worker = Worker.__new__(Worker)
+        worker.store = self.store
+        observed = []
+
+        def analyze(item_id, cancel):
+            for stage, estimate in (("read", 12), ("frames", 44), ("audio", 16), ("saving", 100)):
+                worker.progress(item_id, stage, estimate, stage)
+                saved = self.store.get(item_id)
+                observed.append((saved["stage"], saved["progress"]))
+
+        worker._process = analyze
+        worker.process(item["id"], threading.Event())
+        worker.process(item["id"], threading.Event())
+        self.assertEqual(observed, [("read", 12), ("frames", 44), ("audio", 44), ("saving", 99)] * 2)
 
     def test_closing_while_paused_preserves_every_waiting_video(self):
         first, _ = self.store.add(source_kind="file", title="Primo")

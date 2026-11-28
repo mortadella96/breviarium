@@ -23,8 +23,8 @@ MAX_DELIVERIES = 100
 MAX_LINKS = 5
 ACTIVE = ("queued", "running", "pausing", "paused", "waiting_login")
 LOGIN_NOTICE = (
-    "In attesa di accesso a TikTok. Completa l’accesso in Impostazioni su Breviarium. "
-    "Il contenuto tornerà in coda e riceverai qui l’esito."
+    "Waiting for TikTok sign-in. Sign in from Breviarium Settings. "
+    "The post will return to the queue and you will receive the result here."
 )
 POLL_GAP = 30
 
@@ -40,7 +40,7 @@ class NoRedirect(HTTPRedirectHandler):
 
 def telegram_call(token, method, payload):
     if not TOKEN.fullmatch(token):
-        raise TelegramError("Il token del bot non è valido.")
+        raise TelegramError("The bot token is invalid.")
     request = Request(
         f"https://api.telegram.org/bot{token}/{method}",
         data=json.dumps(payload, ensure_ascii=False).encode(),
@@ -62,18 +62,18 @@ def telegram_call(token, method, payload):
         return data["result"]
     except HTTPError as error:
         messages = {
-            401: "Telegram non riconosce il token del bot. Verificalo in BotFather.",
-            404: "Telegram non riconosce il token del bot. Verificalo in BotFather.",
-            409: "Il bot è già in ascolto altrove. Usa un bot dedicato a breviarium.",
-            403: "Apri la chat del bot su Telegram e verifica che possa risponderti.",
-            429: "Telegram sta limitando le richieste. Il Mac riproverà.",
+            401: "Telegram did not recognize the bot token. Check it in BotFather.",
+            404: "Telegram did not recognize the bot token. Check it in BotFather.",
+            409: "The bot is already listening elsewhere. Use a dedicated bot for Breviarium.",
+            403: "Open the bot chat in Telegram and check that it can reply.",
+            429: "Telegram is rate-limiting requests. Breviarium will retry.",
         }
         code = error.code
         error.close()
-        raise TelegramError(messages.get(code, "Telegram non è raggiungibile.")) from None
+        raise TelegramError(messages.get(code, "Unable to reach Telegram.")) from None
     except (OSError, HTTPException, ValueError, KeyError, AttributeError):
         raise TelegramError(
-            "Telegram non è raggiungibile. Controlla la connessione del Mac."
+            "Unable to reach Telegram. Check your connection."
         ) from None
 
 
@@ -99,22 +99,22 @@ def post_links(message):
 def analysis_report(item):
     status = item["status"]
     if status in ("completed", "review"):
-        label = "✓ Pronto" if status == "completed" else "Completato · Con avvisi"
+        label = "✓ Ready" if status == "completed" else "Completed · With warnings"
         title = item["title"].strip()[:180]
         minutes, seconds = divmod(round(item.get("elapsed_seconds") or 0), 60)
         duration = f" · {minutes} min {seconds:02d} s" if minutes else f" · {seconds} s"
-        return f"{label} · {title}{duration}\nAppunto disponibile nell’archivio di breviarium."
+        return f"{label} · {title}{duration}\nThe note is available in the Breviarium archive."
     if status == "interrupted":
-        return "Analisi interrotta. Puoi riprovare dall’archivio di breviarium."
+        return "Analysis interrupted. You can retry from the Breviarium archive."
     if status == "failed":
-        reason = item.get("message") or "Riapri breviarium per riprovare."
+        reason = item.get("message") or "Reopen Breviarium to retry."
         step = (
-            "Recupero dal link non riuscito."
-            if item.get("stage") == "download" else "Analisi non riuscita."
+            "Unable to retrieve the link."
+            if item.get("stage") == "download" else "Analysis failed."
         )
         return f"{step} {reason[:350]}"
     if status == "duplicate":
-        return "Già presente nell’archivio di breviarium."
+        return "Already in the Breviarium archive."
     return None
 
 
@@ -137,7 +137,7 @@ class TelegramInbox:
                     raise ValueError()
                 self.state = data
         except (OSError, ValueError, TypeError, KeyError):
-            self.error = "Configurazione Telegram illeggibile. Collega di nuovo il bot."
+            self.error = "Unable to read Telegram settings. Reconnect the bot."
         self.thread = threading.Thread(target=self.run, name="telegram", daemon=True)
 
     def start(self):
@@ -166,7 +166,7 @@ class TelegramInbox:
 
     def connect(self, token):
         if not isinstance(token, str) or not TOKEN.fullmatch(token.strip()):
-            raise ValueError("Incolla il token ricevuto da BotFather.")
+            raise ValueError("Paste the token from BotFather.")
         token = token.strip()
         try:
             bot = self.call(token, "getMe", {})
@@ -174,10 +174,10 @@ class TelegramInbox:
             raise ValueError(str(error)) from None
         username = bot.get("username", "")
         if not bot.get("is_bot") or not USERNAME.fullmatch(username):
-            raise ValueError("Telegram non ha restituito un bot valido.")
+            raise ValueError("Telegram did not return a valid bot.")
         with self.lock:
             if self.state.get("chat_id"):
-                raise ValueError("Scollega prima il bot associato.")
+                raise ValueError("Disconnect the currently paired bot first.")
             state = (
                 self.state
                 if self.state.get("token") == token
@@ -188,7 +188,7 @@ class TelegramInbox:
     def pair(self):
         with self.lock:
             if not self.state or self.state.get("chat_id"):
-                raise ValueError("Collega prima un bot Telegram.")
+                raise ValueError("Connect a Telegram bot first.")
             return self.new_pair(self.state)
 
     def new_pair(self, state):
@@ -238,7 +238,7 @@ class TelegramInbox:
                     deliveries.append(
                         {
                             "reply": reply,
-                            "receipt": "Manda da uno a cinque link a video o post TikTok o Instagram.",
+                            "receipt": "Send one to five links to TikTok or Instagram videos or posts.",
                         }
                     )
                 else:
@@ -246,25 +246,25 @@ class TelegramInbox:
                         prefix = f"Link {number}/{len(links)} · " if len(links) > 1 else ""
                         item, duplicate = self.add_link(url)
                         if duplicate and item["status"] not in ACTIVE:
-                            report = analysis_report(item) or "Controlla l’archivio di breviarium."
+                            report = analysis_report(item) or "Check the Breviarium archive."
                             deliveries.append(
-                                {"reply": reply, "receipt": prefix + "Già presente. " + report}
+                                {"reply": reply, "receipt": prefix + "Already in the archive. " + report}
                             )
                             continue
-                        label = "Ricevuto · In coda"
+                        label = "Received · Queued"
                         if duplicate:
                             label = {
                                 "waiting_login": LOGIN_NOTICE,
-                                "pausing": "Già presente · In pausa",
-                                "paused": "Già presente · In pausa",
-                            }.get(item["status"], "Già in coda o in analisi")
+                                "pausing": "Already in the archive · Paused",
+                                "paused": "Already in the archive · Paused",
+                            }.get(item["status"], "Already queued or running")
                         sent_at = message.get("date")
                         if (
                             not duplicate
                             and isinstance(sent_at, int)
                             and sent_at + 5 < self.available_since
                         ):
-                            label = "Recuperato dopo il ritorno online del Mac · In coda"
+                            label = "Received after reconnecting · Queued"
                         deliveries.append(
                             {
                                 "reply": reply,
@@ -290,13 +290,13 @@ class TelegramInbox:
                 return index, delivery["receipt"], bool(delivery.get("item_id"))
             item = self.get_item(delivery["item_id"])
             if not item or item.get("deleted_at"):
-                return index, "Analisi rimossa dall’archivio.", False
+                return index, "Analysis removed from the archive.", False
             if item["status"] == "duplicate" and item.get("duplicate_of"):
                 original = self.get_item(item["duplicate_of"])
                 if original and not original.get("deleted_at"):
                     result = analysis_report(original)
                     if result:
-                        return index, "Già presente. " + result, False
+                        return index, "Already in the archive. " + result, False
                     item = original
             if item["status"] == "waiting_login" and not delivery.get("login_notice"):
                 return index, LOGIN_NOTICE, True
@@ -399,7 +399,7 @@ class TelegramInbox:
                         self.error = (
                             str(error)
                             if isinstance(error, TelegramError)
-                            else ("Il collegamento Telegram è in pausa. Il Mac riproverà.")
+                            else ("The Telegram connection is paused. Breviarium will retry.")
                         )
                 delay = 10
             self.wake.wait(delay)

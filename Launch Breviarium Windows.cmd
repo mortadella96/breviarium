@@ -11,7 +11,7 @@ if not "%result%"=="0" pause
 exit /b %result%
 
 :missing
-echo Esegui prima Installa componenti Windows.cmd.
+echo Run Install components Windows.cmd first.
 popd
 pause
 exit /b 1

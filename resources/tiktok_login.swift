@@ -23,17 +23,17 @@ final class SocialLogin: NSObject,NSApplicationDelegate,NSWindowDelegate,WKNavig
         web=WKWebView(frame:.zero,configuration:config)
         web.navigationDelegate=self;web.uiDelegate=self
         window=NSWindow(contentRect:NSRect(x:0,y:0,width:1040,height:790),styleMask:[.titled,.closable,.resizable,.miniaturizable],backing:.buffered,defer:false)
-        window.title="breviarium · Accesso \(serviceName)"
+        window.title="breviarium · \(serviceName) sign-in"
         window.delegate=self
         window.minSize=NSSize(width:700,height:550)
         let root=NSView();window.contentView=root
-        let explanation=NSTextField(labelWithString:"Accedi a \(serviceName) in questa finestra. Poi scegli “Usa questa sessione”. La sessione resta su questo Mac.")
+        let explanation=NSTextField(labelWithString:"Sign in to \(serviceName) here, then choose “Use this session”. The session stays on this Mac.")
         explanation.font=NSFont.systemFont(ofSize:12)
-        status=NSTextField(labelWithString:"Nessuna password o sessione viene inviata ai modelli di analisi.")
+        status=NSTextField(labelWithString:"Passwords and sessions are kept separate from the analysis models.")
         status.textColor = .secondaryLabelColor;status.font=NSFont.systemFont(ofSize:11)
-        useButton=NSButton(title:"Usa questa sessione",target:self,action:#selector(saveSession))
+        useButton=NSButton(title:"Use this session",target:self,action:#selector(saveSession))
         useButton.bezelStyle = .rounded;useButton.keyEquivalent="\r"
-        let cancel=NSButton(title:"Annulla",target:self,action:#selector(cancelLogin));cancel.bezelStyle = .rounded
+        let cancel=NSButton(title:"Cancel",target:self,action:#selector(cancelLogin));cancel.bezelStyle = .rounded
         for view in [explanation,web!,status!,cancel,useButton!] as [NSView] {view.translatesAutoresizingMaskIntoConstraints=false;root.addSubview(view)}
         NSLayoutConstraint.activate([
             explanation.leadingAnchor.constraint(equalTo:root.leadingAnchor,constant:18),explanation.topAnchor.constraint(equalTo:root.topAnchor,constant:16),
@@ -52,10 +52,10 @@ final class SocialLogin: NSObject,NSApplicationDelegate,NSWindowDelegate,WKNavig
         }
     }
     func webView(_ webView:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error) {
-        status.stringValue="\(serviceName) non si è caricato. Controlla la connessione e riapri l’accesso dall’app."
+        status.stringValue="\(serviceName) did not load. Check your connection and reopen the sign-in window from Breviarium."
     }
     func webView(_ webView:WKWebView,didFail navigation:WKNavigation!,withError error:Error) {
-        status.stringValue="La pagina \(serviceName) non è disponibile. Puoi riprovare o importare una sessione dal browser."
+        status.stringValue="The \(serviceName) page is unavailable. Retry or import a session from your browser."
     }
     func webView(_ webView:WKWebView,createWebViewWith configuration:WKWebViewConfiguration,
                  for navigationAction:WKNavigationAction,windowFeatures:WKWindowFeatures)->WKWebView? {
@@ -72,7 +72,7 @@ final class SocialLogin: NSObject,NSApplicationDelegate,NSWindowDelegate,WKNavig
             }
             let loggedIn=cookies.contains { (platform=="instagram" ? ["sessionid"] : ["sessionid","sessionid_ss","sid_tt"]).contains($0.name) && !$0.value.isEmpty }
             guard loggedIn else {
-                self.status.stringValue="Completa prima l’accesso a \(serviceName), poi riprova."
+                self.status.stringValue="Sign in to \(serviceName) first, then try again."
                 self.useButton.isEnabled=true
                 return
             }
@@ -91,7 +91,7 @@ final class SocialLogin: NSObject,NSApplicationDelegate,NSWindowDelegate,WKNavig
                 try FileManager.default.setAttributes([.posixPermissions:0o600],ofItemAtPath:self.cookieFile.path)
                 NSApp.terminate(nil)
             } catch {
-                self.status.stringValue="Sessione non salvata. Controlla i permessi della cartella dell’app."
+                self.status.stringValue="The session was not saved. Check the app folder permissions."
                 self.useButton.isEnabled=true
             }
         }

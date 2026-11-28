@@ -95,7 +95,7 @@ class Application:
             self.instance_lock = lock_archive(self.data)
         except OSError:
             raise ProcessingError(
-                "Un’altra copia di breviarium sta usando questo archivio. Chiudila prima di continuare."
+                "Another copy of Breviarium is using this archive. Close it before continuing."
             )
         self.store = Store(self.data)
         self.config_lock = threading.RLock()
@@ -154,9 +154,9 @@ class Application:
         import re
 
         if not re.fullmatch(r"[A-Za-z0-9 _-]{1,60}", folder):
-            raise ValueError("Scegli un nome semplice per la cartella, ad esempio breviarium.")
+            raise ValueError("Choose a simple folder name, such as breviarium.")
         if path and not Path(path).expanduser().is_dir():
-            raise ValueError("La cartella di Obsidian non esiste. Controlla il percorso.")
+            raise ValueError("The Obsidian folder does not exist. Check the path.")
         settings = {
             "vault_path": str(Path(path).expanduser().resolve()) if path else "",
             "export_folder": folder,
@@ -167,7 +167,7 @@ class Application:
             "queue_paused": self.settings.get("queue_paused", False),
         }
         if settings["analysis_mode"] not in ANALYSIS_MODES:
-            raise ValueError("Modalità di analisi non valida.")
+            raise ValueError("Invalid analysis mode.")
         with self.config_lock:
             atomic_write(self.settings_file, json.dumps(settings, ensure_ascii=False, indent=2))
             self.settings = settings
@@ -176,7 +176,7 @@ class Application:
     def add_link(self, url, *, creator="", description="", analysis_mode=None):
         mode = analysis_mode or self.get_settings().get("analysis_mode", "fast")
         if mode not in ANALYSIS_MODES:
-            raise ValueError("Modalità di analisi non valida.")
+            raise ValueError("Invalid analysis mode.")
         url = url.strip()
         key = canonical_video(url)
         item, duplicate = self.store.add(
@@ -220,10 +220,10 @@ class Application:
 
     def read_post_metadata(self, item):
         if item["source_kind"] != "link" or not item["source_url"]:
-            raise ValueError("I dati del post possono essere riletti soltanto da un link.")
+            raise ValueError("Post details can only be refreshed from a link.")
         if item["status"] in ("running", "queued", "pausing"):
             raise ValueError(
-                "Attendi il completamento dell’analisi prima di rileggere i dati del post."
+                "Wait for the analysis to finish before refreshing post details."
             )
         paths = self.model.paths
         (self.data / "tmp").mkdir(exist_ok=True)
@@ -247,7 +247,7 @@ class Application:
                     message = json.loads(errors.decode().splitlines()[-1])["error"]
                 except (ValueError, KeyError, IndexError):
                     message = (
-                        "La piattaforma non ha fornito lo username. Il nome esistente è conservato."
+                        "The platform did not provide a username. The existing name was kept."
                     )
                 raise ProcessingError(message)
             metadata = json.loads(output)
@@ -266,7 +266,7 @@ class Application:
         self, item, description, *, analyze=False, origin="manual", truncated=False
     ):
         if item["status"] in ("running", "queued", "pausing"):
-            raise ValueError("Attendi che questo video abbia finito l’analisi.")
+            raise ValueError("Wait for this analysis to finish.")
         description = clean_description(description)
         self.store.update(
             item["id"],
@@ -299,7 +299,7 @@ class Application:
                 or json.dumps(current["result"], sort_keys=True) != before
             ):
                 raise ValueError(
-                    "Il video è cambiato durante il controllo. La nuova analisi è stata conservata: riprova."
+                    "The video changed during the check. The new analysis was kept. Please retry."
                 )
             result["description_origin"] = origin
             result["warnings"] = [
@@ -346,7 +346,7 @@ class Application:
                 current = self.store.get(item["id"])
                 if json.dumps(current["result"], sort_keys=True) != before:
                     raise ValueError(
-                        "L’analisi è cambiata durante l’organizzazione degli argomenti. Riprova a esportarla."
+                        "The analysis changed while organizing topics. Try exporting it again."
                     )
                 self.store.update(item["id"], result_json=json.dumps(result, ensure_ascii=False))
                 item = self.store.get(item["id"])
@@ -371,17 +371,17 @@ class Application:
 
     def save_title(self, item_id, value):
         if not isinstance(value, str) or any(ord(char) < 32 for char in value):
-            raise ValueError("Scrivi un titolo su una sola riga.")
+            raise ValueError("Enter a title on one line.")
         title = " ".join(value.split())
         if not title or len(title) > 120:
-            raise ValueError("Inserisci un titolo da 1 a 120 caratteri.")
+            raise ValueError("Enter a title between 1 and 120 characters.")
         settings = self.get_settings()
         with self.store.lock:
             item = self.store.get(item_id)
             if not item or item.get("deleted_at") or not item.get("result"):
-                raise ValueError("Prima completa l’elaborazione.")
+                raise ValueError("Complete the analysis first.")
             if item["status"] in ("running", "queued", "pausing", "paused"):
-                raise ValueError("Attendi che l’analisi in corso sia terminata.")
+                raise ValueError("Wait for the current analysis to finish.")
             path = rename_exported_note(
                 item, self.data, settings["vault_path"], settings["export_folder"], title
             )
@@ -459,7 +459,7 @@ def handler_for(app):
 
         def do_GET(self):
             if not self.trusted_host():
-                return self.error("Accesso non consentito.", 403)
+                return self.error("Access denied.", 403)
             route = urlsplit(self.path).path
             if route == "/":
                 page = (
@@ -472,7 +472,7 @@ def handler_for(app):
             if route.startswith("/static/"):
                 path = (ROOT / route.lstrip("/")).resolve()
                 if path.parent != ROOT / "static" or not path.is_file():
-                    return self.error("File non trovato.", 404)
+                    return self.error("File not found.", 404)
                 return self.send(
                     path.read_bytes(), mimetypes.guess_type(path)[0] or "application/octet-stream"
                 )
@@ -519,7 +519,7 @@ def handler_for(app):
                         "events": app.store.events(),
                         "settings": app.get_settings(),
                         "engine": app.model.status,
-                        "app": {"name": "breviarium", "version": "0.10.5"},
+                        "app": {"name": "breviarium", "version": "0.10.6"},
                         "queue": {
                             "paused": getattr(app.worker, "paused", False),
                             "pending": len(waiting),
@@ -543,7 +543,7 @@ def handler_for(app):
                 parts = route.strip("/").split("/")
                 item = app.store.get(parts[2]) if len(parts) >= 3 else None
                 if not item:
-                    return self.error("Elaborazione non trovata.", 404)
+                    return self.error("Analysis not found.", 404)
                 if len(parts) == 3:
                     return self.send(item)
                 if parts[3] == "download" and item["result"]:
@@ -566,22 +566,22 @@ def handler_for(app):
                     or not path.is_file()
                     or path.suffix != ".jpg"
                 ):
-                    return self.error("Immagine non trovata.", 404)
+                    return self.error("Image not found.", 404)
                 return self.send(path.read_bytes(), "image/jpeg")
-            return self.error("Pagina non trovata.", 404)
+            return self.error("Page not found.", 404)
 
         def read_json(self):
             if self.headers.get_content_type() != "application/json":
-                raise ValueError("Invia dati JSON validi.")
+                raise ValueError("Send valid JSON.")
             length = self.body_length()
             if length <= 0 or length > 100000:
-                raise ValueError("Richiesta non valida.")
+                raise ValueError("Invalid request.")
             data = self.rfile.read(length)
             if len(data) != length:
-                raise ValueError("Richiesta incompleta.")
+                raise ValueError("Incomplete request.")
             payload = json.loads(data)
             if not isinstance(payload, dict):
-                raise ValueError("Richiesta non valida.")
+                raise ValueError("Invalid request.")
             return payload
 
         def body_length(self):
@@ -589,15 +589,15 @@ def handler_for(app):
                 self.headers.get("Transfer-Encoding")
                 or len(self.headers.get_all("Content-Length", [])) != 1
             ):
-                raise ValueError("Dimensione della richiesta non valida.")
+                raise ValueError("Invalid request size.")
             value = self.headers["Content-Length"]
             if not value.isascii() or not value.isdecimal():
-                raise ValueError("Dimensione della richiesta non valida.")
+                raise ValueError("Invalid request size.")
             return int(value)
 
         def do_POST(self):
             if not self.trusted_host() or not self.secure_mutation():
-                return self.error("Accesso non consentito. Riapri l’app.", 403)
+                return self.error("Access denied. Reopen Breviarium.", 403)
             parsed = urlsplit(self.path)
             route = parsed.path
             try:
@@ -630,7 +630,7 @@ def handler_for(app):
                     return self.send({"paused": paused})
                 if route in ("/api/tiktok-login", "/api/instagram-login"):
                     if WINDOWS:
-                        return self.error("Su Windows importa una sessione da file.", 501)
+                        return self.error("On Windows, import a session file.", 501)
                     platform = "instagram" if route == "/api/instagram-login" else "tiktok"
                     name = NAMES[platform]
                     attribute = (
@@ -642,7 +642,7 @@ def handler_for(app):
                     helper = ROOT / "runtime" / ("breviarium-" + platform + ".app")
                     if not helper.is_dir():
                         raise ValueError(
-                            f"Completa l’installazione dei componenti per aprire l’accesso {name}."
+                            f"Finish installing the components to open the {name} sign-in window."
                         )
                     private = app.data / "private"
                     private.mkdir(exist_ok=True)
@@ -688,7 +688,7 @@ def handler_for(app):
                     text = str(payload.get("cookies", ""))
                     if len(text) > 90000 or "Netscape HTTP Cookie File" not in text:
                         raise ValueError(
-                            "Scegli un file cookie in formato Netscape esportato dal tuo browser."
+                            "Choose a Netscape cookie file exported from your browser."
                         )
                     lines = ["# Netscape HTTP Cookie File"]
                     for line in text.splitlines():
@@ -702,7 +702,7 @@ def handler_for(app):
                             lines.append(line)
                     if not has_session("\n".join(lines), platform):
                         raise ValueError(
-                            f"Il file non contiene un accesso {name} valido. Accedi di nuovo e riesporta la sessione."
+                            f"The file does not contain a valid {name} session. Sign in again and export a new session."
                         )
                     path.parent.mkdir(exist_ok=True)
                     os.chmod(path.parent, 0o700)
@@ -718,7 +718,7 @@ def handler_for(app):
                     ] if WINDOWS else [
                         "/usr/bin/osascript",
                         "-e",
-                        'POSIX path of (choose folder with prompt "Scegli la cartella del tuo vault Obsidian")',
+                        'POSIX path of (choose folder with prompt "Choose your Obsidian vault folder")',
                     ]
                     process = subprocess.run(
                         picker,
@@ -733,7 +733,7 @@ def handler_for(app):
                     parts = route.strip("/").split("/")
                     item = app.store.get(parts[2]) if len(parts) > 3 else None
                     if not item:
-                        return self.error("Elaborazione non trovata.", 404)
+                        return self.error("Analysis not found.", 404)
                     action = parts[3]
                     if action == "delete":
                         app.worker.cancel(item["id"])
@@ -742,27 +742,27 @@ def handler_for(app):
                     if action == "restore":
                         return self.send({"item": app.store.restore(item["id"])})
                     if item.get("deleted_at"):
-                        return self.error("Questa analisi è nel cestino.", 410)
+                        return self.error("This analysis is in the trash.", 410)
                     if action == "pause":
                         if not app.worker.pause_analysis(item["id"]):
-                            return self.error("Questa analisi non è più in esecuzione.", 409)
+                            return self.error("This analysis is no longer running.", 409)
                         return self.send({"item": app.store.get(item["id"])})
                     if action == "resume":
                         if not app.worker.resume_analysis(item["id"]):
-                            return self.error("L’analisi deve essere in pausa per poter ripartire.", 409)
+                            return self.error("Pause the analysis before resuming it.", 409)
                         return self.send({"item": app.store.get(item["id"])})
                     if action == "retry":
                         target = (
                             app.store.get(item["duplicate_of"]) if item["duplicate_of"] else item
                         )
                         if not target or target.get("deleted_at"):
-                            return self.error("Elaborazione non trovata.", 404)
+                            return self.error("Analysis not found.", 404)
                         if target["status"] in ("running", "queued", "pausing", "paused"):
-                            return self.error("Apri la coda per gestire questa analisi.", 409)
+                            return self.error("Open the queue to manage this analysis.", 409)
                         fallback_mode = "fast" if WINDOWS else target.get("analysis_mode", "fast")
                         mode = payload.get("analysis_mode", fallback_mode)
                         if mode not in ANALYSIS_MODES:
-                            raise ValueError("Modalità di analisi non valida.")
+                            raise ValueError("Invalid analysis mode.")
                         app.store.update(target["id"], analysis_mode=mode)
                         app.worker.enqueue(target["id"])
                         return self.send({"item": app.store.get(target["id"])})
@@ -790,10 +790,10 @@ def handler_for(app):
                         return self.send({"item": app.refresh_description(item)})
                     if action == "export":
                         if not item["result"]:
-                            return self.error("Prima completa l’elaborazione.")
+                            return self.error("Complete the analysis first.")
                         settings = app.get_settings()
                         if not settings["vault_path"]:
-                            return self.error("Scegli la cartella di Obsidian nelle impostazioni.")
+                            return self.error("Choose an Obsidian folder in Settings.")
                         item = app.prepare_export(item)
                         path = export_linked(
                             app.model,
@@ -811,32 +811,32 @@ def handler_for(app):
                             + quote(relative, safe="")
                         )
                         return self.send({"path": path, "uri": uri})
-                return self.error("Operazione non disponibile.", 404)
+                return self.error("Operation unavailable.", 404)
             except (json.JSONDecodeError, UnicodeError, KeyError):
-                return self.error("I dati non sono validi. Controlla link, file e impostazioni.")
+                return self.error("Invalid input. Check the links, files and settings.")
             except ValueError as error:
-                return self.error(str(error)[:400] or "I dati non sono validi.")
+                return self.error(str(error)[:400] or "Invalid input.")
             except ProcessingError as error:
                 return self.error(str(error)[:400], 503)
             except Cancelled:
-                return self.error("Operazione interrotta. Il risultato resta nell’archivio.", 409)
+                return self.error("Operation canceled. The result remains in the archive.", 409)
             except (OSError, subprocess.TimeoutExpired):
                 return self.error(
-                    "Non è stato possibile accedere al file o alla cartella. Controlla il percorso e i permessi."
+                    "Unable to access the file or folder. Check the path and permissions."
                 )
             except Exception:
                 return self.error(
-                    "L’operazione non è riuscita. I risultati già salvati sono conservati.", 500
+                    "The operation failed. Previously saved results were kept.", 500
                 )
 
         def upload(self, query):
             name = Path(query.get("filename", ["video.mp4"])[0]).name
             extension = Path(name).suffix.lower()
             if extension not in VIDEO_EXTENSIONS:
-                return self.error("Scegli un video MP4, MOV, M4V, WebM, MKV o AVI.")
+                return self.error("Choose an MP4, MOV, M4V, WebM, MKV or AVI video.")
             length = self.body_length()
             if not 0 < length <= MAX_UPLOAD:
-                return self.error("Il video deve essere più piccolo di 512 MB.", 413)
+                return self.error("The video must be smaller than 512 MB.", 413)
             uploads = app.data / "uploads"
             uploads.mkdir(exist_ok=True)
             upload_id = uuid.uuid4().hex
@@ -848,7 +848,7 @@ def handler_for(app):
                     while remaining:
                         chunk = self.rfile.read(min(1024 * 1024, remaining))
                         if not chunk:
-                            raise ValueError("Caricamento incompleto.")
+                            raise ValueError("Upload incomplete.")
                         output.write(chunk)
                         remaining -= len(chunk)
                 key = "sha256:" + fingerprint(path)
@@ -870,7 +870,7 @@ def handler_for(app):
             description = clean_description(payload.get("description", ""))
             mode = payload.get("analysis_mode", app.get_settings().get("analysis_mode", "fast"))
             if mode not in ANALYSIS_MODES:
-                raise ValueError("Modalità di analisi non valida.")
+                raise ValueError("Invalid analysis mode.")
             if payload.get("url"):
                 item, duplicate = app.add_link(
                     str(payload["url"]),
@@ -896,7 +896,7 @@ def handler_for(app):
                 if replacement:
                     item = app.store.get(str(replacement))
                     if not item or item["status"] in ("running", "queued", "pausing", "paused"):
-                        return self.error("L’elaborazione non può essere sostituita adesso.", 409)
+                        return self.error("This analysis cannot be replaced right now.", 409)
                     duplicate = app.store.bind_keys(item["id"], [info["key"]])
                     if duplicate:
                         source.unlink(missing_ok=True)
@@ -942,7 +942,7 @@ def handler_for(app):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="breviarium · appunti dai tuoi video, in locale")
+    parser = argparse.ArgumentParser(description="breviarium · local notes from your videos")
     parser.add_argument("--port", type=int, default=8765)
     parser.add_argument("--data-dir", type=Path)
     parser.add_argument("--open-browser", action="store_true")
@@ -951,7 +951,7 @@ def main():
         server = LocalHTTPServer(("127.0.0.1", args.port), BaseHTTPRequestHandler)
     except OSError:
         print(
-            "La porta è già in uso. Se breviarium è già aperta, visita http://127.0.0.1:"
+            "The port is already in use. If Breviarium is running, visit http://127.0.0.1:"
             + str(args.port)
         )
         if args.open_browser:
@@ -959,7 +959,7 @@ def main():
         return
     app = Application(args.data_dir)
     server.RequestHandlerClass = handler_for(app)
-    print(f"breviarium è pronta: http://127.0.0.1:{server.server_port}", flush=True)
+    print(f"Breviarium is ready: http://127.0.0.1:{server.server_port}", flush=True)
     if args.open_browser:
         webbrowser.open(f"http://127.0.0.1:{server.server_port}")
 

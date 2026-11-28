@@ -40,7 +40,7 @@ def parse_photos(messages, url):
     post = None
     assets = []
     if not isinstance(messages, list) or not post_id:
-        raise TikTokPhotoError("I dati del carosello TikTok non sono validi.")
+        raise TikTokPhotoError("Invalid TikTok carousel data.")
     for entry in messages:
         if not isinstance(entry, list) or len(entry) < 2 or not isinstance(entry[-1], dict):
             continue
@@ -48,7 +48,7 @@ def parse_photos(messages, url):
         if mode not in (2, 3):
             continue
         if str(data.get("id")) != post_id or data.get("post_type") != "image":
-            raise TikTokPhotoError("TikTok ha restituito un post diverso dal carosello richiesto.")
+            raise TikTokPhotoError("TikTok returned a different post than requested.")
         if mode == 2:
             post = data
             continue
@@ -61,10 +61,10 @@ def parse_photos(messages, url):
             or extension not in ("jpg", "jpeg", "png", "webp")
             or not allowed_photo_asset(entry[1])
         ):
-            raise TikTokPhotoError("Il carosello contiene immagini mancanti o non leggibili.")
+            raise TikTokPhotoError("The carousel has missing or unreadable images.")
         assets.append({"url": entry[1], "index": index, "kind": "image", "extension": extension})
     if len(assets) > MAX_ASSETS:
-        raise TikTokPhotoError(f"Questo carosello supera il limite di {MAX_ASSETS} immagini.")
+        raise TikTokPhotoError(f"The carousel exceeds the limit of {MAX_ASSETS} images.")
     image_post = post.get("imagePost") if post else None
     expected = image_post.get("images") if isinstance(image_post, dict) else None
     if not assets or not isinstance(expected, list) or len(assets) != len(expected):
@@ -124,7 +124,7 @@ def retrieve_photos(url, destination, cookies=None, metadata_only=False):
             phrase in diagnostic
             for phrase in ("redirect to login", "login required", "log in to", "sign in to")
         ):
-            raise TikTokPhotoError("TikTok richiede l’accesso.", login_required=True)
+            raise TikTokPhotoError("TikTok requires sign-in.", login_required=True)
         if result.returncode:
             raise TikTokPhotoError(
                 "TikTok non ha aperto il carosello. Controlla la connessione o la sessione TikTok."
@@ -138,6 +138,6 @@ def retrieve_photos(url, destination, cookies=None, metadata_only=False):
             )
         return metadata
     except (subprocess.TimeoutExpired, json.JSONDecodeError):
-        raise TikTokPhotoError("La lettura del carosello TikTok è scaduta o incompleta.") from None
+        raise TikTokPhotoError("TikTok carousel retrieval timed out or was incomplete.") from None
     except InstagramError as error:
         raise TikTokPhotoError(str(error)) from None

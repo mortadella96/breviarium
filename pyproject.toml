@@ -1,6 +1,6 @@
 [project]
 name = "breviarium"
-version = "0.10.5"
+version = "0.10.6"
 description = "Local-first video notes for macOS, Windows and Obsidian"
 requires-python = ">=3.11"
 readme = "README.md"

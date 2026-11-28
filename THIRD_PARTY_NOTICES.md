@@ -22,5 +22,4 @@ Their licenses and model cards remain authoritative for use and redistribution.
 | Apple Vision / AppKit / WebKit | Native OCR and macOS UI | Apple's SDK terms |
 
 Model snapshots are pinned by their saved revision manifests at installation.
-Safetensors and available publisher SHA-256 checksums are verified. A private
-repository is not a license to redistribute third-party weights or binaries.
+Safetensors and available publisher SHA-256 checksums are verified. Check upstream redistribution terms before sharing third-party weights or binaries.

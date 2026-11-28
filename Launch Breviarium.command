@@ -2,7 +2,7 @@
 set -e
 cd -- "${0:A:h}"
 if [[ ! -x runtime/venv/bin/python ]]; then
-  print 'Apri prima Installa componenti.command nella cartella di breviarium.'
+  print 'Open Install components.command in the Breviarium folder first.'
   exit 1
 fi
 exec runtime/venv/bin/python app.py --open-browser

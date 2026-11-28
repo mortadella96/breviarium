@@ -10,23 +10,23 @@ final class BreviariumLauncher: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         statusItem?.button?.title = "b."
-        statusItem?.button?.toolTip = "breviarium · Appunti dai video"
+        statusItem?.button?.toolTip = "breviarium · Notes from videos"
         let menu = NSMenu()
-        menu.addItem(withTitle: "Apri breviarium", action: #selector(openApp), keyEquivalent: "o").target = self
-        let login = menu.addItem(withTitle: "Avvia al login", action: #selector(toggleLogin), keyEquivalent: "")
+        menu.addItem(withTitle: "Open Breviarium", action: #selector(openApp), keyEquivalent: "o").target = self
+        let login = menu.addItem(withTitle: "Launch at login", action: #selector(toggleLogin), keyEquivalent: "")
         login.target = self
         if CommandLine.arguments.contains("--enable-login-item") && SMAppService.mainApp.status == .notRegistered {
             try? SMAppService.mainApp.register()
         }
         login.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(NSMenuItem.separator())
-        menu.addItem(withTitle: "Esci da breviarium", action: #selector(quitApp), keyEquivalent: "q").target = self
+        menu.addItem(withTitle: "Quit Breviarium", action: #selector(quitApp), keyEquivalent: "q").target = self
         statusItem?.menu = menu
         let python = root.appendingPathComponent("runtime/venv/bin/python")
         guard FileManager.default.fileExists(atPath: python.path) else {
             let alert = NSAlert()
-            alert.messageText = "Prepara prima i componenti locali"
-            alert.informativeText = "Apri Installa componenti.command nella cartella dell’app. Poi riapri breviarium."
+            alert.messageText = "Install the local components first"
+            alert.informativeText = "Open Install components.command in the app folder. Then reopen Breviarium."
             alert.runModal()
             NSApp.terminate(nil)
             return
@@ -42,8 +42,8 @@ final class BreviariumLauncher: NSObject, NSApplicationDelegate {
             process = server
         } catch {
             let alert = NSAlert()
-            alert.messageText = "breviarium non si è avviata"
-            alert.informativeText = "Prova ad aprire Avvia breviarium.command nella cartella dell’app."
+            alert.messageText = "Breviarium could not start"
+            alert.informativeText = "Try opening Launch Breviarium.command in the app folder."
             alert.runModal()
             NSApp.terminate(nil)
         }

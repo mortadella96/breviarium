@@ -76,9 +76,9 @@ class InstagramTests(unittest.TestCase):
 
     def test_gallery_in_band_errors_do_not_masquerade_as_success(self):
         for text, expected in (
-            ("SSL certificate error", "certificati"),
-            ("429 rate limit", "limitando"),
-            ("AuthorizationError login required", "accesso"),
+            ("SSL certificate error", "certificates"),
+            ("429 rate limit", "rate-limiting"),
+            ("AuthorizationError login required", "sign-in"),
         ):
             with self.subTest(text=text), self.assertRaisesRegex(InstagramError, expected):
                 parse_gallery([[-1, {"error": text}]], URL)
@@ -133,7 +133,7 @@ class InstagramTests(unittest.TestCase):
         self.assertEqual([a["index"] for a in data["assets"]], [1, 2])
         self.assertEqual(data["description"], "La descrizione originale.")
 
-        with self.assertRaisesRegex(InstagramError, "incompleto"):
+        with self.assertRaisesRegex(InstagramError, "incomplete"):
             parse_gallery(rows[:2] + rows[3:], URL)
 
     def test_gallery_extraction_asks_for_complete_video_with_audio(self):

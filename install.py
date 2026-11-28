@@ -51,7 +51,7 @@ def download(url, path, checksum, *, curl="/usr/bin/curl"):
             "--connect-timeout", "25", "--output", partial, url,
         ])
         if digest(partial) != checksum:
-            raise ValueError(f"Checksum SHA-256 non valido per {path.name}.")
+            raise ValueError(f"Invalid SHA-256 checksum for {path.name}.")
         partial.replace(path)
 
 
@@ -114,10 +114,10 @@ def ensure_whisper(env):
 
 def main():
     if platform.system() != "Darwin" or platform.machine() != "arm64":
-        raise SystemExit("Questa prima versione richiede un Mac con chip Apple Silicon.")
+        raise SystemExit("This installer requires a Mac with Apple silicon.")
     RUNTIME.mkdir(exist_ok=True)
     (DATA / "models").mkdir(parents=True, exist_ok=True)
-    print("1/5 · Preparazione degli strumenti video", flush=True)
+    print("1/5 · Preparing video tools", flush=True)
     env = os.environ.copy()
     env["SSL_CERT_FILE"] = "/etc/ssl/cert.pem"
     env["PIP_CERT"] = "/etc/ssl/cert.pem"
@@ -143,14 +143,14 @@ def main():
         text=True,
     ).strip()
 
-    print("2/5 · Preparazione del riconoscimento vocale locale", flush=True)
+    print("2/5 · Preparing local speech recognition", flush=True)
     whisper = ensure_whisper(env)
 
-    print("3/5 · Download del modello vocale multilingue (circa 466 MB)", flush=True)
+    print("3/5 · Downloading the multilingual speech model (about 466 MB)", flush=True)
     speech = DATA / "models/ggml-small.bin"
     download(SPEECH[0], speech, SPEECH[1])
 
-    print("4/5 · Preparazione del motore locale per testo e immagini", flush=True)
+    print("4/5 · Preparing the local text and image engine", flush=True)
     llama_dir = RUNTIME / "llama"
     llama_dir.mkdir(exist_ok=True)
     if not list(llama_dir.rglob("llama-server")):
@@ -163,7 +163,7 @@ def main():
         with tarfile.open(archive) as tar:
             tar.extractall(llama_dir, filter="data")
     binary = next(llama_dir.rglob("llama-server"))
-    print("5/5 · Download del modello testo e immagini (circa 1,8 GB)", flush=True)
+    print("5/5 · Downloading the text and image model (about 1.8 GB)", flush=True)
     model = DATA / "models/Qwen3-VL-2B-Instruct-Q4_K_M.gguf"
     projector = DATA / "models/mmproj-F16.gguf"
     download(VISION_MODEL[0], model, VISION_MODEL[1])
@@ -193,8 +193,8 @@ def main():
     (RUNTIME / "paths.json").write_text(json.dumps(paths, indent=2))
     run([sys.executable, ROOT / "resources/build_app.py"], env=env)
     run([sys.executable, ROOT / "resources/build_login.py"], env=env)
-    print("Tutti i componenti locali sono pronti.", flush=True)
-    print("Apri “breviarium.app”. Tutti i file sono rimasti in questa cartella.", flush=True)
+    print("All local components are ready.", flush=True)
+    print("Open “breviarium.app”. The files are stored in this folder.", flush=True)
 
 
 if __name__ == "__main__":

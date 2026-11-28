@@ -10,12 +10,12 @@ def clean_description(value, *, strict=True):
     if value is None:
         return ""
     if not isinstance(value, str):
-        raise ValueError("La descrizione deve essere un testo.")
+        raise ValueError("The description must be text.")
     text = re.sub(
         r"[\x00-\x08\x0b\x0c\x0e-\x1f]", "", value.replace("\r\n", "\n").replace("\r", "\n")
     ).strip()
     if strict and len(text) > MAX_DESCRIPTION:
-        raise ValueError("La descrizione deve contenere al massimo 20.000 caratteri.")
+        raise ValueError("The description must be 20,000 characters or fewer.")
     return text[:MAX_DESCRIPTION]
 
 
