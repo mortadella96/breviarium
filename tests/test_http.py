@@ -27,7 +27,10 @@ class HTTPTests(unittest.TestCase):
         app.config_lock = threading.RLock()
         app.model = SimpleNamespace(status={"ready": True})
         self.enqueued = []
-        app.worker = SimpleNamespace(enqueue=self.enqueued.append, cancel=lambda _: True)
+        app.worker = SimpleNamespace(
+            enqueue=self.enqueued.append, cancel=lambda _: True,
+            estimated_progress=lambda item: item["progress"],
+        )
         self.app = app
         self.server = ThreadingHTTPServer(("127.0.0.1", 0), handler_for(app))
         self.thread = threading.Thread(target=self.server.serve_forever, daemon=True)
@@ -191,6 +194,16 @@ class HTTPTests(unittest.TestCase):
         self.assertEqual(error.exception.code, 400)
         error.exception.close()
         self.assertEqual(self.enqueued, [])
+
+    def test_running_progress_matches_in_queue_and_detail(self):
+        item, _ = self.app.store.add(source_kind="file", title="Example")
+        self.app.store.update(item["id"], status="running", progress=42)
+        self.app.worker.estimated_progress = lambda item: item["progress"] + 3
+        with urllib.request.urlopen(self.base + "/api/state") as response:
+            self.assertEqual(json.load(response)["items"][0]["progress"], 45)
+        with urllib.request.urlopen(self.base + "/api/items/" + item["id"]) as response:
+            self.assertEqual(json.load(response)["progress"], 45)
+        self.assertEqual(self.app.store.get(item["id"])["progress"], 42)
 
     def test_deletion_removes_analysis_from_state_and_restores_it(self):
         value = self.post("/api/jobs", {"url": "https://www.tiktok.com/@a/video/987"})

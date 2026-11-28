@@ -1490,7 +1490,7 @@ def summarize(model, sources, cancel, progress, fast=False):
     context = [{"id": s["id"], "kind": s["kind"], "text": s["text"][:1400]} for s in context]
     parts = []
     for i, batch in enumerate(batches):
-        progress("summary", 78, f"Organizing content · {i + 1} of {len(batches)}")
+        progress("summary", 78 + 5 * i / len(batches), f"Organizing content · {i + 1} of {len(batches)}")
         payload = model.chat(
             "Prepara un appunto utile sul tema centrale del video. " + LIST_RULES + "\n"
             "La fonte kind=description è la descrizione del post: estrai le informazioni aggiuntive in "
@@ -1588,14 +1588,18 @@ def summarize(model, sources, cancel, progress, fast=False):
             original["sources"] = list(dict.fromkeys(original["sources"] + claim["sources"]))
     # The existing literal filter is a hard requirement. Send only claims that can pass it.
     eligible = {i for i, claim in enumerate(unique) if literals_supported(claim, sources)}
-    for group, evidence in audit_batches(unique, sources, eligible=eligible):
+    batches = list(audit_batches(unique, sources, eligible=eligible))
+    for index, (group, evidence) in enumerate(batches):
         for claim in group:
             original = unique[claim["index"]]
             claim["in_validated_list"] = any(
                 c["text"] == original["text"] for b in result["lists"] for c in b["items"]
             )
         payload = {"video_topic": result["title"], "claims": group, "evidence": evidence}
-        progress("summary", 89, "Checking the note against the video…")
+        progress(
+            "summary", 89 + 3 * index / len(batches),
+            f"Checking the note against the video · {index + 1} of {len(batches)}",
+        )
         audit = model.chat(
             "Return the indices of ONLY the claims fully supported by their cited evidence. "
             "Reject added information, changed numbers and lost negations. Faithful paraphrases and "

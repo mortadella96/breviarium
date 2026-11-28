@@ -84,7 +84,7 @@ class QueueTrashTests(unittest.TestCase):
                 if len(visited) == 2:
                     done.set()
 
-        model = SimpleNamespace(status={"ready": True, "state": "ready"}, stop=lambda: None)
+        model = SimpleNamespace(status={"ready": True, "state": "ready"}, paths={}, stop=lambda: None)
         worker = TestWorker(self.root, self.store, model, lambda: {"queue_paused": True})
         try:
             self.assertTrue(worker.paused)
@@ -116,7 +116,7 @@ class QueueTrashTests(unittest.TestCase):
                 inner.store.complete(identity, {"title": "Ripreso", "warnings": []})
                 completed.set()
 
-        model = SimpleNamespace(status={"ready": True, "state": "ready"}, stop=lambda: None)
+        model = SimpleNamespace(status={"ready": True, "state": "ready"}, paths={}, stop=lambda: None)
         worker = TestWorker(self.root, self.store, model, lambda: {})
         try:
             for _ in range(70):
@@ -146,7 +146,7 @@ class QueueTrashTests(unittest.TestCase):
         next_finished = threading.Event()
         resumed = threading.Event()
         visits = []
-        model = SimpleNamespace(status={"ready": True, "state": "ready"}, stop=lambda: None)
+        model = SimpleNamespace(status={"ready": True, "state": "ready"}, paths={}, stop=lambda: None)
 
         class TestWorker(Worker):
             def _process(inner, identity, cancel):
@@ -154,6 +154,7 @@ class QueueTrashTests(unittest.TestCase):
                 inner.store.update(identity, status="running", attempt=item["attempt"] + 1)
                 visits.append(identity)
                 if identity == item_id and visits.count(item_id) == 1:
+                    inner.progress(identity, "summary", 76, "Checking the note")
                     started.set()
                     if cancel.wait(3):
                         cleanup.wait(3)
@@ -168,13 +169,21 @@ class QueueTrashTests(unittest.TestCase):
             worker.set_paused(False)
             self.assertTrue(started.wait(4))
             worker.enqueue(second["id"])
+            with worker.guard:
+                worker.active_progress[1].since -= 120
+            current = self.store.get(item_id)
+            estimate = worker.estimated_progress(current)
+            self.assertGreater(estimate, current["progress"])
             self.assertTrue(worker.pause_analysis(item_id))
-            self.assertEqual(self.store.get(item_id)["status"], "pausing")
+            pausing = self.store.get(item_id)
+            self.assertEqual(pausing["status"], "pausing")
+            self.assertEqual(pausing["progress"], estimate)
             self.assertFalse(worker.resume_analysis(item_id))
             cleanup.set()
             self.assertTrue(next_finished.wait(4))
             item = self.store.get(item_id)
             self.assertEqual(item["status"], "paused")
+            self.assertEqual(worker.estimated_progress(item), estimate)
             self.assertEqual(item["result"], original)
             self.assertTrue(item["finished_at"])
             self.assertNotIn("interrupted", [event["kind"] for event in self.store.events()])
@@ -208,6 +217,8 @@ class QueueTrashTests(unittest.TestCase):
         item, _ = self.store.add(source_kind="file", title="Prova")
         worker = Worker.__new__(Worker)
         worker.store = self.store
+        worker.model = SimpleNamespace(paths={})
+        worker.guard = threading.RLock()
 
         def fail(item_id, cancel):
             worker.progress(item_id, "audio", 10, "Test")
@@ -226,23 +237,47 @@ class QueueTrashTests(unittest.TestCase):
         item, _ = self.store.add(source_kind="file", title="Example")
         worker = Worker.__new__(Worker)
         worker.store = self.store
+        worker.model = SimpleNamespace(paths={})
+        worker.guard = threading.RLock()
         observed = []
 
         def analyze(item_id, cancel):
-            for stage, estimate in (("read", 12), ("frames", 44), ("audio", 16), ("saving", 100)):
-                worker.progress(item_id, stage, estimate, stage)
+            for stage, checkpoint in (("read", 12), ("frames", 44), ("audio", 16), ("saving", 100)):
+                worker.progress(item_id, stage, checkpoint, stage)
                 saved = self.store.get(item_id)
-                observed.append((saved["stage"], saved["progress"]))
+                observed.append(saved["progress"])
 
         worker._process = analyze
         worker.process(item["id"], threading.Event())
         worker.process(item["id"], threading.Event())
-        self.assertEqual(observed, [("read", 12), ("frames", 44), ("audio", 44), ("saving", 99)] * 2)
+        first, frames, lower, last = observed[:4]
+        self.assertLess(first, frames)
+        self.assertEqual(frames, lower)
+        self.assertEqual(last, 99)
+        self.assertEqual(observed[:4], observed[4:])
+
+    def test_slow_summary_uses_history_and_moves_gradually_between_checkpoints(self):
+        from breviarium.progress import AnalysisProgress
+
+        history = [{"download": 6, "audio": 18, "frames": 125, "vision": 220,
+                    "audio_filter": 40, "summary": 390, "saving": 6}] * 4
+        progress = AnalysisProgress(history, "quick", 0)
+        progress.advance(76, 10)
+        start = progress.value(10)
+        self.assertLess(start, 55)
+        self.assertLess(start, progress.value(40))
+        self.assertLess(progress.value(40), progress.value(100))
+        self.assertLessEqual(progress.value(3000), start + 6)
+        before_next_checkpoint = progress.value(3010)
+        progress.advance(77, 3010)
+        self.assertGreaterEqual(progress.value(3010), before_next_checkpoint)
+        progress.advance(95, 3020)
+        self.assertLess(progress.value(3020), 100)
 
     def test_closing_while_paused_preserves_every_waiting_video(self):
         first, _ = self.store.add(source_kind="file", title="Primo")
         second, _ = self.store.add(source_kind="file", title="Secondo")
-        model = SimpleNamespace(status={"ready": True, "state": "ready"}, stop=lambda: None)
+        model = SimpleNamespace(status={"ready": True, "state": "ready"}, paths={}, stop=lambda: None)
         worker = Worker(self.root, self.store, model, lambda: {"queue_paused": True})
         # Reproduce closing after the worker has taken the head of the queue.
         deadline = time.monotonic() + 2

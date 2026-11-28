@@ -45,8 +45,9 @@ Deep analysis and built-in TikTok and Instagram sign-in windows.
 
 The **Analysis queue** shows the current phase, estimated progress and how many
 frames, scenes or other work units have been reached when a count is available.
-The bar updates when the engine reports progress. Analysis reaches 100% only
-after the result is saved. Time spent in each phase varies with the video.
+The estimate uses recent local timings from the same analysis mode when available.
+It can advance slowly between engine updates, then waits for the next confirmed
+step. Analysis reaches 100% after the result is saved.
 
 Use **Pause** in Archive or Queue to pause a running analysis. Its paused state
 survives a restart. **Resume** queues a new attempt using available downloaded

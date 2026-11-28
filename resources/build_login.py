@@ -16,8 +16,8 @@ for platform, name in (("tiktok", "TikTok"), ("instagram", "Instagram")):
         "CFBundleIdentifier": "local.breviarium." + platform + "login",
         "CFBundleExecutable": "breviarium-" + platform,
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.10.6",
-        "CFBundleVersion": "26",
+        "CFBundleShortVersionString": "0.10.7",
+        "CFBundleVersion": "27",
         "LSMinimumSystemVersion": "14.0",
         "NSHighResolutionCapable": True,
     }

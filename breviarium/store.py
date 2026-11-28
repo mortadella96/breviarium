@@ -155,6 +155,19 @@ class Store:
                 )
             ]
 
+    def recent_stage_timings(self, mode, pipeline):
+        with self.lock:
+            rows = self.db.execute(
+                """SELECT json_extract(result_json, '$.stage_seconds')
+                   FROM items
+                   WHERE analysis_mode=? AND COALESCE(json_extract(result_json, '$.pipeline'), '')=?
+                     AND status IN ('completed', 'review') AND deleted_at IS NULL
+                     AND json_type(result_json, '$.stage_seconds')='object'
+                   ORDER BY analyzed_at DESC LIMIT 24""",
+                (mode, pipeline),
+            ).fetchall()
+        return [json.loads(row[0]) for row in rows]
+
     def lookup(self, key):
         with self.lock:
             row = self.db.execute(

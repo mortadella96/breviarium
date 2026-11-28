@@ -26,6 +26,7 @@ from .media import (
     timestamp,
 )
 from .store import canonical_video, fingerprint, now
+from .progress import AnalysisProgress
 from .structure import LIST_RULES, list_title, normalize_italian, ocr_layout, prominent_text
 from .descriptions import (
     clean_description,
@@ -379,6 +380,7 @@ class Worker:
         self.queue = queue.Queue()
         self.cancel_flags = {}
         self.guard = threading.RLock()
+        self.active_progress = None
         self.stop_event = threading.Event()
         self.thread = threading.Thread(target=self.loop, daemon=True)
         temp = self.data / "tmp"
@@ -435,7 +437,9 @@ class Worker:
                 return False
             if item["status"] != "running":
                 return False
-            self.store.update(item_id, status="pausing", message="Pausing…")
+            self.store.update(
+                item_id, status="pausing", message="Pausing…", progress=self.estimated_progress(item)
+            )
             flag.set()
             return True
 
@@ -536,29 +540,47 @@ class Worker:
                 self.queue.task_done()
 
     def progress(self, item_id, stage, percent, message):
-        stamp = time.monotonic()
-        if hasattr(self, "stage_started"):
+        with self.guard:
+            _, estimate, cancel = self.active_progress
+            if cancel.is_set():
+                return
+            stamp = time.monotonic()
             previous = self.current_stage
-            self.stage_times[previous] = (
-                self.stage_times.get(previous, 0) + stamp - self.stage_started
-            )
-        self.current_stage = stage
-        self.stage_started = stamp
-        self.attempt_progress = max(self.attempt_progress, min(99, percent))
-        self.store.update(item_id, stage=stage, progress=self.attempt_progress, message=message)
+            self.stage_times[previous] = self.stage_times.get(previous, 0) + stamp - self.stage_started
+            self.current_stage = stage
+            self.stage_started = stamp
+            estimate.advance(percent, stamp)
+            self.store.update(item_id, stage=stage, progress=round(estimate.value(stamp)), message=message)
+
+    def estimated_progress(self, item):
+        with self.guard:
+            if item["status"] == "running" and self.active_progress:
+                current_id, estimate, _ = self.active_progress
+                if current_id == item["id"]:
+                    return max(item["progress"], round(estimate.value(time.monotonic())))
+            return item["progress"]
 
     def process(self, item_id, cancel):
         self.attempt_started = time.monotonic()
         self.stage_started = self.attempt_started
         self.current_stage = "preparation"
         self.stage_times = {}
-        self.attempt_progress = 0
+        item = self.store.get(item_id)
+        mode = item["analysis_mode"]
+        advanced = "quality_python" in self.model.paths
+        profile = ("deep" if mode == "deep" else "quick") if advanced else "base"
+        history = self.store.recent_stage_timings(mode, "quality-v5" if advanced else "")
+        estimate = AnalysisProgress(history, profile, self.attempt_started)
+        with self.guard:
+            self.active_progress = (item_id, estimate, cancel)
         self.store.update(
             item_id, started_at=now(), finished_at=None, elapsed_seconds=0, elapsed_estimated=0
         )
         try:
             return self._process(item_id, cancel)
         finally:
+            with self.guard:
+                self.active_progress = None
             item = self.store.get(item_id)
             if item and not item.get("finished_at"):
                 self.store.update(
@@ -939,7 +961,11 @@ class Worker:
                     fast=fast,
                 )
                 parts = [result]
-            for batch in [] if advanced else batches:
+            for index, batch in enumerate([] if advanced else batches):
+                self.progress(
+                    item_id, "summary", 78 + 13 * index / len(batches),
+                    f"Organizing content · {index + 1} of {len(batches)}",
+                )
                 payload = self.model.chat(
                     "Prepara un appunto su questo video: titolo sull’argomento, "
                     "riassunto breve, punti importanti ed eventuali elenchi presenti. "
@@ -1115,6 +1141,8 @@ class Worker:
                     raise Cancelled()
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 staged_gallery.rename(destination)
+                stamp = time.monotonic()
+                result["stage_seconds"]["saving"] = stamp - self.stage_started
                 self.store.complete(item_id, result)
         settings = self.settings_getter()
         if settings.get("auto_export") and settings.get("vault_path"):

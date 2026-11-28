@@ -296,6 +296,22 @@ function analysisPhase(item) {
   return count ? `${stage} · ${count[1]} of ${count[2]}` : stage;
 }
 
+function animateQueueProgress(previous, current) {
+  if (!previous || !current || previous.dataset.runningId !== current.dataset.runningId ||
+      previous.value >= current.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const target = current.value;
+  const start = previous.value;
+  const began = performance.now();
+  current.value = start;
+  function frame(stamp) {
+    if (!current.isConnected) return;
+    const fraction = Math.min(1, (stamp - began) / 450);
+    current.value = start + (target - start) * fraction;
+    if (fraction < 1) requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
 function renderQueue() {
   const active = state.items.filter(i => ['running', 'pausing'].includes(i.status));
   const waiting = state.items.filter(i => i.status === 'queued')
@@ -309,6 +325,7 @@ function renderQueue() {
     login.length ? 'Waiting posts return to the queue after sign-in.' :
     'The queue is ready. You can add several links or files at once.';
   const queue = $('#queue-items');
+  const previousBar = queue.querySelector('progress[data-running-id]');
   queue.innerHTML = [...active, ...waiting, ...paused, ...login].map(item => {
     const running = item.status === 'running';
     const id = esc(item.id);
@@ -325,7 +342,7 @@ function renderQueue() {
           <strong>${esc(item.title)}</strong><small>${esc(label)} · ${modeName(item.analysis_mode)}</small>
         </button>
         ${inProgress ? `<span class="queue-progress">
-          <progress max="100" value="${percent}" aria-label="Estimated analysis progress" aria-valuetext="${percent}% · ${esc(phase)}">${percent}%</progress>
+          <progress max="100" value="${percent}" ${running?`data-running-id="${id}"`:''} aria-label="Estimated analysis progress" aria-valuetext="${percent}% · ${esc(phase)}">${percent}%</progress>
           <span title="Estimated progress">≈${percent}%</span>
         </span>` : ''}
       </div>
@@ -335,6 +352,7 @@ function renderQueue() {
       ${running || item.status === 'queued' ? `<button class="queue-remove" data-job-id="${id}" data-job-action="cancel" aria-label="${running ? 'Cancel analysis' : 'Remove from queue'}">×</button>` : ''}
     </div>`;
   }).join('') || empty('No videos in the queue.', 'Add a link or file to start an analysis.');
+  animateQueueProgress(previousBar, queue.querySelector('progress[data-running-id]'));
   wireItems(queue);
   wireJobControls(queue);
   updateTimers();
@@ -394,6 +412,8 @@ async function refresh() {
         detailSignature = key;
         await showDetail(activeDetail);
       }
+      const bar = $('#detail-content .progress-track');
+      if (bar && i?.id === activeDetail && i.status === 'running') bar.value = i.progress;
     }
   } catch (error) {
     if (!document.querySelector('.offline-banner')) {

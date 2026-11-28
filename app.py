@@ -479,6 +479,8 @@ def handler_for(app):
             if route == "/api/state":
                 items = [item for item in app.store.items() if item["status"] != "duplicate"]
                 for item in items:
+                    if item["status"] == "running":
+                        item["progress"] = app.worker.estimated_progress(item)
                     result = item.pop("result", None)
                     item["description_available"] = bool(item.pop("description", ""))
                     item["topics"] = (
@@ -519,7 +521,7 @@ def handler_for(app):
                         "events": app.store.events(),
                         "settings": app.get_settings(),
                         "engine": app.model.status,
-                        "app": {"name": "breviarium", "version": "0.10.6"},
+                        "app": {"name": "breviarium", "version": "0.10.7"},
                         "queue": {
                             "paused": getattr(app.worker, "paused", False),
                             "pending": len(waiting),
@@ -545,6 +547,8 @@ def handler_for(app):
                 if not item:
                     return self.error("Analysis not found.", 404)
                 if len(parts) == 3:
+                    if item["status"] == "running":
+                        item["progress"] = app.worker.estimated_progress(item)
                     return self.send(item)
                 if parts[3] == "download" and item["result"]:
                     buffer = io.BytesIO()

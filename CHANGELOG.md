@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.7 — 2026-11-28
+
+- Queue progress uses timings from recent analyses in the same mode, with
+  bounded estimates between reported steps and more checkpoints during synthesis.
+
 ## 0.10.6 — 2026-11-28
 
 - Translated the interface, install and launch tools, and documentation into English.
