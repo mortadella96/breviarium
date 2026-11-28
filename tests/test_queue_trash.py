@@ -1,0 +1,272 @@
+import json
+import os
+import sqlite3
+import tempfile
+import threading
+import time
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from breviarium.engine import TikTokLoginRequired, Worker
+from breviarium.media import Cancelled
+from breviarium.store import Store
+
+
+class QueueTrashTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.store = Store(self.root / "data")
+
+    def tearDown(self):
+        self.store.close()
+        self.temp.cleanup()
+
+    def test_trash_restore_preserves_result_and_a_new_upload_can_reuse_the_video(self):
+        item, _ = self.store.add(source_kind="file", title="Originale", keys=["sha256:original"])
+        result = {
+            "title": "Risultato",
+            "summary": [{"text": "Testo presente nel video.", "sources": ["a0"]}],
+            "warnings": [],
+        }
+        self.store.complete(item["id"], result)
+        self.store.trash(item["id"])
+        self.assertEqual(self.store.items(), [])
+        self.assertIsNone(self.store.lookup("sha256:original"))
+        self.assertEqual(self.store.get(item["id"])["result"], result)
+        restored = self.store.restore(item["id"])
+        self.assertEqual(restored["status"], "completed")
+        self.assertEqual(self.store.lookup("sha256:original")["id"], item["id"])
+        self.store.trash(item["id"])
+        new, duplicate = self.store.add(source_kind="file", title="Nuovo", keys=["sha256:original"])
+        self.assertFalse(duplicate)
+        self.assertNotEqual(new["id"], item["id"])
+        self.assertEqual(self.store.lookup("sha256:original")["id"], new["id"])
+
+    def test_link_restore_cannot_create_duplicate_of_a_new_active_analysis(self):
+        url = "https://www.tiktok.com/@creator/video/12345"
+        item, _ = self.store.add(
+            source_kind="link", source_url=url, title="Uno", keys=["tiktok:12345"]
+        )
+        self.store.trash(item["id"])
+        self.store.add(source_kind="link", source_url=url, title="Due", keys=["tiktok:12345"])
+        with self.assertRaises(ValueError):
+            self.store.restore(item["id"])
+
+    def test_previous_analysis_time_survives_retry_and_is_backfilled_for_saved_results(self):
+        item, _ = self.store.add(source_kind="file", title="Video")
+        self.store.complete(item["id"], {"title": "Risultato", "warnings": ["Avviso"]})
+        saved = self.store.get(item["id"])
+        self.assertEqual(saved["analyzed_at"], saved["finished_at"])
+        self.assertEqual(saved["message"], "Completato con avvisi")
+        self.store.update(item["id"], status="queued", stage="queued", finished_at=None)
+        self.assertEqual(self.store.get(item["id"])["analyzed_at"], saved["analyzed_at"])
+        with self.store.db:
+            self.store.db.execute("ALTER TABLE items DROP COLUMN analyzed_at")
+        self.store.close()
+        self.store = Store(self.root / "data")
+        previous = self.store.get(item["id"])
+        self.assertEqual(previous["analyzed_at"], self.store.events()[0]["created_at"])
+        self.store.update(item["id"], status="failed", finished_at="2026-11-25T15:00:00+00:00")
+        self.assertEqual(self.store.get(item["id"])["analyzed_at"], previous["analyzed_at"])
+
+    def test_pause_persists_fifo_order_and_cancelled_waiting_job_is_not_run(self):
+        first, _ = self.store.add(source_kind="file", title="Primo")
+        second, _ = self.store.add(source_kind="file", title="Secondo")
+        third, _ = self.store.add(source_kind="file", title="Terzo")
+        visited = []
+        done = threading.Event()
+
+        class TestWorker(Worker):
+            def process(inner, item_id, cancel):
+                visited.append(item_id)
+                inner.store.update(item_id, status="completed")
+                if len(visited) == 2:
+                    done.set()
+
+        model = SimpleNamespace(status={"ready": True, "state": "ready"}, stop=lambda: None)
+        worker = TestWorker(self.root, self.store, model, lambda: {"queue_paused": True})
+        try:
+            self.assertTrue(worker.paused)
+            self.assertEqual(visited, [])
+            worker.cancel(second["id"])
+            worker.set_paused(False)
+            self.assertTrue(done.wait(3))
+            self.assertEqual(visited, [first["id"], third["id"]])
+            self.assertEqual(self.store.get(second["id"])["status"], "interrupted")
+        finally:
+            worker.stop()
+
+    def test_tiktok_login_wait_is_retried_only_after_session_refresh(self):
+        url = "https://www.tiktok.com/@creator/video/12345"
+        item, _ = self.store.add(source_kind="link", source_url=url, title="TikTok")
+        cookie_file = self.store.root / "private" / "tiktok-cookies.txt"
+        cookie_file.parent.mkdir(exist_ok=True)
+        authenticated = ".tiktok.com\tTRUE\t/\tTRUE\t0\tsessionid\tfixture\n"
+        cookie_file.write_text(authenticated)
+        os.utime(cookie_file, (time.time() - 20, time.time() - 20))
+        completed = threading.Event()
+        visits = []
+
+        class TestWorker(Worker):
+            def _process(inner, identity, cancel):
+                visits.append(identity)
+                if len(visits) == 1:
+                    raise TikTokLoginRequired()
+                inner.store.complete(identity, {"title": "Ripreso", "warnings": []})
+                completed.set()
+
+        model = SimpleNamespace(status={"ready": True, "state": "ready"}, stop=lambda: None)
+        worker = TestWorker(self.root, self.store, model, lambda: {})
+        try:
+            for _ in range(70):
+                if self.store.get(item["id"])["status"] == "waiting_login":
+                    break
+                time.sleep(0.025)
+            self.assertEqual(self.store.get(item["id"])["status"], "waiting_login")
+            cookie_file.write_text(authenticated.replace("sessionid", "ttwid"))
+            self.assertFalse(completed.wait(0.65))
+            self.assertEqual(visits, [item["id"]])
+            cookie_file.write_text(authenticated)
+            self.assertTrue(completed.wait(3))
+            self.assertEqual(visits, [item["id"], item["id"]])
+            self.assertEqual(self.store.get(item["id"])["status"], "completed")
+        finally:
+            worker.stop()
+
+    def test_pause_releases_worker_and_resume_restarts_after_reopening(self):
+        first, _ = self.store.add(source_kind="file", title="Primo")
+        second, _ = self.store.add(source_kind="file", title="Secondo")
+        self.store.update(second["id"], status="interrupted")
+        item_id = first["id"]
+        original = {"title": "Risultato precedente", "summary": [], "warnings": []}
+        self.store.complete(item_id, original)
+        started = threading.Event()
+        cleanup = threading.Event()
+        next_finished = threading.Event()
+        resumed = threading.Event()
+        visits = []
+        model = SimpleNamespace(status={"ready": True, "state": "ready"}, stop=lambda: None)
+
+        class TestWorker(Worker):
+            def _process(inner, identity, cancel):
+                item = inner.store.get(identity)
+                inner.store.update(identity, status="running", attempt=item["attempt"] + 1)
+                visits.append(identity)
+                if identity == item_id and visits.count(item_id) == 1:
+                    started.set()
+                    if cancel.wait(3):
+                        cleanup.wait(3)
+                        raise Cancelled()
+                    raise RuntimeError("Pausa non ricevuta")
+                inner.store.complete(identity, {"title": "Nuovo", "summary": [], "warnings": []})
+                (resumed if identity == item_id else next_finished).set()
+
+        worker = TestWorker(self.root, self.store, model, lambda: {"queue_paused": True})
+        try:
+            worker.enqueue(item_id)
+            worker.set_paused(False)
+            self.assertTrue(started.wait(4))
+            worker.enqueue(second["id"])
+            self.assertTrue(worker.pause_analysis(item_id))
+            self.assertEqual(self.store.get(item_id)["status"], "pausing")
+            self.assertFalse(worker.resume_analysis(item_id))
+            cleanup.set()
+            self.assertTrue(next_finished.wait(4))
+            item = self.store.get(item_id)
+            self.assertEqual(item["status"], "paused")
+            self.assertEqual(item["result"], original)
+            self.assertTrue(item["finished_at"])
+            self.assertNotIn("interrupted", [event["kind"] for event in self.store.events()])
+        finally:
+            cleanup.set()
+            worker.stop()
+
+        worker = TestWorker(self.root, self.store, model, lambda: {"queue_paused": True})
+        try:
+            self.assertEqual(self.store.get(item_id)["status"], "paused")
+            self.assertTrue(worker.resume_analysis(item_id))
+            self.assertFalse(worker.resume_analysis(item_id))
+            self.assertEqual(self.store.get(item_id)["status"], "queued")
+            worker.set_paused(False)
+            self.assertTrue(resumed.wait(4))
+            self.assertEqual(visits, [item_id, second["id"], item_id])
+            self.assertEqual(self.store.get(item_id)["result"]["title"], "Nuovo")
+        finally:
+            worker.stop()
+
+    def test_recovery_finishes_an_in_progress_pause_without_requeuing(self):
+        item, _ = self.store.add(source_kind="file", title="Pausa da recuperare")
+        self.store.update(item["id"], status="pausing", started_at="2026-01-01T10:00:00+00:00")
+        self.store.recover()
+        recovered = self.store.get(item["id"])
+        self.assertEqual(recovered["status"], "paused")
+        self.assertTrue(recovered["finished_at"])
+        self.assertEqual(self.store.events(), [])
+
+    def test_attempt_timer_is_saved_on_error_and_does_not_include_waiting_time(self):
+        item, _ = self.store.add(source_kind="file", title="Prova")
+        worker = Worker.__new__(Worker)
+        worker.store = self.store
+
+        def fail(item_id, cancel):
+            worker.progress(item_id, "audio", 10, "Test")
+            raise RuntimeError("controlled failure")
+
+        worker._process = fail
+        with self.assertRaises(RuntimeError):
+            worker.process(item["id"], threading.Event())
+        item = self.store.get(item["id"])
+        self.assertTrue(item["started_at"])
+        self.assertTrue(item["finished_at"])
+        self.assertGreaterEqual(item["elapsed_seconds"], 0)
+        self.assertLess(item["elapsed_seconds"], 2)
+
+    def test_closing_while_paused_preserves_every_waiting_video(self):
+        first, _ = self.store.add(source_kind="file", title="Primo")
+        second, _ = self.store.add(source_kind="file", title="Secondo")
+        model = SimpleNamespace(status={"ready": True, "state": "ready"}, stop=lambda: None)
+        worker = Worker(self.root, self.store, model, lambda: {"queue_paused": True})
+        # Reproduce closing after the worker has taken the head of the queue.
+        deadline = time.monotonic() + 2
+        while worker.queue.qsize() > 1 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        worker.stop()
+        self.assertEqual(self.store.get(first["id"])["status"], "queued")
+        self.assertEqual(self.store.get(second["id"])["status"], "queued")
+
+    def test_recovery_does_not_count_hours_while_the_app_was_closed(self):
+        item, _ = self.store.add(source_kind="file", title="Interrotto")
+        self.store.db.execute(
+            "UPDATE items SET status='running',started_at=?,updated_at=? WHERE id=?",
+            ("2026-01-01T10:00:00+00:00", "2026-01-01T10:00:12+00:00", item["id"]),
+        )
+        self.store.db.commit()
+        self.store.recover()
+        recovered = self.store.get(item["id"])
+        self.assertEqual(recovered["elapsed_seconds"], 12)
+        self.assertEqual(recovered["elapsed_estimated"], 1)
+        self.assertEqual(recovered["status"], "interrupted")
+
+    def test_old_database_receives_new_fields_without_losing_notes(self):
+        self.store.close()
+        c = sqlite3.connect(self.root / "data/archive.sqlite3")
+        for col in [
+            "deleted_at",
+            "analysis_mode",
+            "queued_at",
+            "started_at",
+            "finished_at",
+            "elapsed_seconds",
+        ]:
+            c.execute("ALTER TABLE items DROP COLUMN " + col)
+        c.commit()
+        c.close()
+        self.store = Store(self.root / "data")
+        item, _ = self.store.add(source_kind="file", title="Archivio migrato")
+        self.assertEqual(item["analysis_mode"], "fast")
+        self.assertIsNone(item["deleted_at"])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,11 @@
+mlx-vlm==0.7.12
+mlx-audio[stt,llm]==0.6.5
+mlx-embeddings==0.1.0
+audio-separator[cpu]==0.48.0
+scenedetect==0.7.3
+opencv-python==5.0.0.93
+jsonschema>=4.23,<5
+soundfile>=0.13,<0.14
+audioread>=3.0,<4
+yt-dlp[default,curl-cffi]==2026.10.26
+gallery-dl==1.32.20

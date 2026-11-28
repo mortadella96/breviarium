@@ -1,0 +1,12 @@
+[project]
+name = "breviarium"
+version = "0.10.1"
+description = "Local-first video notes for macOS, Windows and Obsidian"
+requires-python = ">=3.11"
+readme = "README.md"
+license = "LicenseRef-Proprietary"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+exclude = ["runtime", "data", "work", "*.app"]
