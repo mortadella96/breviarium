@@ -23,7 +23,7 @@ def build(root=ROOT):
         "CFBundleExecutable": "breviarium",
         "CFBundleIconFile": "breviarium",
         "CFBundlePackageType": "APPL",
-        "CFBundleShortVersionString": "0.10.1",
+        "CFBundleShortVersionString": "0.10.2",
         "CFBundleVersion": "24",
         "LSMinimumSystemVersion": "14.0",
         "NSHighResolutionCapable": True,

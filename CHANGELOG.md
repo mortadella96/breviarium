@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2 — 2026-11-28
+
+- Aggiunti i dati dei fusi orari richiesti da Python su Windows.
+- Esportazione Obsidian coerente su macOS e Windows, con supporto per le note già esportate con CRLF.
+
 ## 0.10.1 — 2026-11-28
 
 - Connessione al motore locale senza proxy.

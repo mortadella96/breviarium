@@ -177,6 +177,19 @@ class SingleNoteTests(unittest.TestCase):
         self.assertTrue(old.exists())
         self.assertIn(old.stem, personal.read_text())
 
+    def test_reexport_accepts_legacy_windows_line_endings_without_accepting_edits(self):
+        note = Path(export(self.item, self.data, self.vault))
+        exported = note.read_bytes()
+        note.write_bytes(exported.replace(b"\n", b"\r\n"))
+        self.assertEqual(export(self.item, self.data, self.vault), str(note))
+        self.assertEqual(note.read_bytes(), exported)
+
+        edited = exported.replace(b"\n", b"\r\n") + b"\r\nNota personale.\r\n"
+        note.write_bytes(edited)
+        with self.assertRaisesRegex(ValueError, "modificata in Obsidian"):
+            export(self.item, self.data, self.vault)
+        self.assertEqual(note.read_bytes(), edited)
+
     def test_reexport_does_not_link_the_note_to_itself_or_to_old_empty_hubs(self):
         note = Path(export(self.item, self.data, self.vault))
         hub = self.vault / "breviarium/Argomenti/nebula.md"

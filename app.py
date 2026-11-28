@@ -519,7 +519,7 @@ def handler_for(app):
                         "events": app.store.events(),
                         "settings": app.get_settings(),
                         "engine": app.model.status,
-                        "app": {"name": "breviarium", "version": "0.10.1"},
+                        "app": {"name": "breviarium", "version": "0.10.2"},
                         "queue": {
                             "paused": getattr(app.worker, "paused", False),
                             "pending": len(waiting),

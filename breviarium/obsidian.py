@@ -122,7 +122,7 @@ def atomic_write(path, text):
         prefix="." + path.name + ".", suffix=".tmp", dir=path.parent
     )
     try:
-        with os.fdopen(descriptor, "w", encoding="utf-8") as output:
+        with os.fdopen(descriptor, "w", encoding="utf-8", newline="") as output:
             output.write(text)
             output.flush()
             os.fsync(output.fileno())
@@ -326,7 +326,7 @@ def rename_exported_note(item, data_root, vault, folder, title):
                 record = json.loads(previous)
                 if record.get("path", str(path)) != str(path):
                     continue
-                if record.get("sha256") == hashlib.sha256(body.encode("utf-8")).hexdigest():
+                if matches_registered_checksum(body.encode("utf-8"), record.get("sha256")):
                     record["sha256"] = hashlib.sha256(after.encode("utf-8")).hexdigest()
                 # Keep the old checksum for edited notes, so a future export protects their text.
                 destination = registry_path(data_root, new) if path == old else registry
@@ -390,6 +390,15 @@ def target_note(vault, root, target):
     ):
         return None
     return candidate
+
+
+def matches_registered_checksum(content, checksum):
+    if hashlib.sha256(content).hexdigest() == checksum:
+        return True
+    # Older Windows exports wrote CRLF while recording the digest of the LF text.
+    return b"\r\n" in content and hashlib.sha256(
+        content.replace(b"\r\n", b"\n")
+    ).hexdigest() == checksum
 
 
 def write_registered(note, registry, body, item_id, previous):
@@ -461,7 +470,7 @@ def refresh_analysis_properties(item, data_root, vault):
         if (
             record.get("path") == str(note)
             and record.get("item_id") == item["id"]
-            and record.get("sha256") == hashlib.sha256(original).hexdigest()
+            and matches_registered_checksum(original, record.get("sha256"))
         ):
             write_registered(note, registry, revised, item["id"], body)
         else:
@@ -480,9 +489,10 @@ def add_reciprocal_link(vault, root, data_root, target, note, reason):
         if not isinstance(item_id, str) or not item_id or record.get("path") != str(target):
             return
         original = target.read_bytes()
-        if hashlib.sha256(original).hexdigest() != record.get("sha256"):
+        if not matches_registered_checksum(original, record.get("sha256")):
             return
-        body = original.decode("utf-8")
+        original_body = original.decode("utf-8")
+        body = original_body.replace("\r\n", "\n")
         if f"<!-- breviarium:{item_id} -->" not in body:
             return
         relative = note.relative_to(vault).with_suffix("").as_posix()
@@ -501,7 +511,7 @@ def add_reciprocal_link(vault, root, data_root, target, note, reason):
         spacing = "\n" if existing else "\n\n"
         revised = body[:position].rstrip() + spacing + line + "\n\n" + body[position:]
         if target.read_bytes() == original:
-            write_registered(target, registry, revised, item_id, body)
+            write_registered(target, registry, revised, item_id, original_body)
     except (ValueError, OSError, AttributeError):
         # The forward link is visible as a backlink in Obsidian even if the target is unavailable.
         return
@@ -567,7 +577,7 @@ def _export(item, data_root, vault, folder, related):
         previous_bytes = previous.read_bytes()
         previous_body = previous_bytes.decode("utf-8")
         actual = hashlib.sha256(previous_bytes).hexdigest()
-        if actual != expected:
+        if not matches_registered_checksum(previous_bytes, expected):
             raise ValueError(
                 "La nota è stata modificata in Obsidian: le modifiche sono conservate. Sposta la nota modificata prima di esportare una nuova versione."
             )
