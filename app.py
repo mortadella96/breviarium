@@ -30,7 +30,7 @@ from breviarium.obsidian import (
     refresh_analysis_properties,
     rename_exported_note,
 )
-from breviarium.store import Store, canonical_video, fingerprint, now, result_status
+from breviarium.store import Store, canonical_video, fingerprint, is_trashed_queue_item, now, result_status
 from breviarium.descriptions import clean_description, description_signature
 from breviarium.platforms import (
     NAMES,
@@ -519,7 +519,7 @@ def handler_for(app):
                         "events": app.store.events(),
                         "settings": app.get_settings(),
                         "engine": app.model.status,
-                        "app": {"name": "breviarium", "version": "0.10.8"},
+                        "app": {"name": "breviarium", "version": "0.10.9"},
                         "queue": {
                             "paused": getattr(app.worker, "paused", False),
                             "pending": len(waiting),
@@ -747,9 +747,18 @@ def handler_for(app):
                         app.store.trash(item["id"])
                         return self.send({"ok": True})
                     if action == "restore":
-                        return self.send({"item": app.store.restore(item["id"])})
+                        restored = (
+                            app.worker.restore_queued(item["id"])
+                            if is_trashed_queue_item(item)
+                            else app.store.restore(item["id"])
+                        )
+                        return self.send({"item": restored})
                     if item.get("deleted_at"):
                         return self.error("This analysis is in the trash.", 410)
+                    if action == "remove-from-queue":
+                        if not app.worker.trash_queued(item["id"]):
+                            return self.error("Only a waiting video can be removed from the queue.", 409)
+                        return self.send({"ok": True})
                     if action == "prioritize":
                         if not app.worker.move_to_front(item["id"]):
                             return self.error("Only an analysis waiting in the queue can be moved.", 409)

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.10.9 — 2026-12-02
+
+- Restyled the workspace in monochrome with a light concrete texture (grain 10)
+  and translucent glass surfaces (60% transparency).
+- Added an illuminated indicator for the current queue phase, a shared form to
+  add videos directly from the queue, and clearer feedback for failed analyses.
+- Waiting videos can be moved to Trash and restored at the end of the queue.
+- Reworked Archive into searchable text cards, grouped Notifications by outcome,
+  and updated Trash, Settings, and the analysis detail view.
+- Documented where each installation runs its models and stores the archive.
+
 ## 0.10.8 — 2026-11-28
 
 - Show each waiting video's queue position and let it move to the top.

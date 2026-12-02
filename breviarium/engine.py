@@ -426,6 +426,22 @@ class Worker:
                     self.store.event(item_id, "interrupted", "Removed from the queue.")
         return bool(flag)
 
+    def trash_queued(self, item_id):
+        with self.guard:
+            item = self.store.get(item_id)
+            if not item or item.get("deleted_at") or item["status"] != "queued":
+                return False
+            self.store.trash(item_id, from_queue=True)
+            self.cancel_flags.pop(item_id, None)
+            return True
+
+    def restore_queued(self, item_id):
+        with self.queue_changed:
+            item = self.store.restore(item_id, requeue=True)
+            self.cancel_flags[item_id] = threading.Event()
+            self.queue_changed.notify()
+            return item
+
     def pause_analysis(self, item_id):
         with self.guard:
             flag = self.cancel_flags.get(item_id)

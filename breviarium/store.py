@@ -8,6 +8,14 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 
+QUEUED_TRASH_MESSAGE = "Moved to Trash from the queue"
+
+
+def is_trashed_queue_item(item):
+    return bool(item.get("deleted_at") and item["status"] == "queued"
+                and item["message"] == QUEUED_TRASH_MESSAGE)
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -380,14 +388,19 @@ class Store:
                 event["message"] = result_status(event["kind"] == "review")["message"]
         return events
 
-    def trash(self, item_id):
-        self.update(item_id, deleted_at=now())
+    def trash(self, item_id, *, from_queue=False):
+        changes = {"deleted_at": now()}
+        if from_queue:
+            changes["message"] = QUEUED_TRASH_MESSAGE
+        self.update(item_id, **changes)
 
-    def restore(self, item_id):
+    def restore(self, item_id, *, requeue=False):
         with self.lock:
             item = self.get(item_id)
             if not item or not item.get("deleted_at"):
                 raise ValueError("The analysis is not in the trash.")
+            if requeue and not is_trashed_queue_item(item):
+                raise ValueError("This video was not removed from the queue.")
             keys = []
             if item["source_url"]:
                 keys.append(canonical_video(item["source_url"]))
@@ -402,7 +415,13 @@ class Store:
                 if item["result"]
                 else "interrupted"
             )
-            self.update(item_id, deleted_at=None, status=status, message="Analysis restored")
+            if requeue:
+                self.update(
+                    item_id, deleted_at=None, status="queued", message="Queued",
+                    stage="queued", progress=0, queue_priority=0, queued_at=now(),
+                )
+            else:
+                self.update(item_id, deleted_at=None, status=status, message="Analysis restored")
             return self.get(item_id)
 
     def acknowledge(self):

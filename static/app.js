@@ -23,6 +23,7 @@ let inputMode = 'link',
   activeDetail = '',
   detailSignature = '';
 let settingsLoaded = false,
+  archiveLoaded = false,
   lastState = '',
   polling = false,
   toastTimer, replacementItem = null, titleItem = null;
@@ -104,12 +105,10 @@ function toast(message, undoId) {
   if (undoId) {
     const b = document.createElement('button');
     b.className = 'button ghost';
-    b.textContent = 'Cancel';
+    b.textContent = 'Undo';
     b.addEventListener('click', async () => {
       try {
-        await api('/api/items/' + undoId + '/restore', {});
-        await refresh();
-        toast('Analysis restored.');
+        await restoreAnalysis(undoId);
       } catch (error) {
         toast(error.message);
       }
@@ -119,6 +118,13 @@ function toast(message, undoId) {
   el.classList.remove('hidden');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => el.classList.add('hidden'), undoId ? 10000 : 6500);
+}
+async function restoreAnalysis(id) {
+  const {item} = await api('/api/items/' + encodeURIComponent(id) + '/restore', {});
+  await refresh();
+  const position = state.items.find(entry => entry.id === id)?.queue_position;
+  toast(position ? `Returned to the queue at #${position}.` :
+    item.status === 'queued' ? 'Returned to the queue.' : 'Analysis restored.');
 }
 async function api(path, data) {
   const options = data === undefined ? {} : {
@@ -135,7 +141,7 @@ async function api(path, data) {
   return result;
 }
 const empty = (title, description) =>
-  `<div class="empty-state"><span class="empty-icon">✳</span><strong>${esc(title)}</strong><p>${esc(description)}</p></div>`;
+  `<div class="empty-state"><strong>${esc(title)}</strong><p>${esc(description)}</p></div>`;
 
 function taxonomyHTML(r) {
   if (!r.macro_topic && !r.topics?.length && !r.micro_topics?.length) return '';
@@ -177,11 +183,19 @@ function wireDescriptionEditor(item) {
   }
 }
 
-function itemRow(item) {
+function itemMetadata(item) {
   const time = item.finished_at && item.elapsed_seconds ? ` · ${duration(item.elapsed_seconds)}` : '';
   const stamp = item.analyzed_at ? analysisDate.format(new Date(item.analyzed_at)) : date(item.created_at);
+  return `${esc(item.creator || 'Unknown creator')} · ${esc(stamp)}${time} · ${modeName(item.analysis_mode)}`;
+}
+
+function itemStatus(item) {
   const position = item.status === 'queued' && item.queue_position ? ` · #${item.queue_position}` : '';
-  return `<button class="item-row" data-item="${esc(item.id)}"><span class="item-symbol">${item.thumbnail?`<img loading="lazy" src="/assets/${encodeURI(item.thumbnail)}" alt="">`:(item.source_kind==='link'?'↗':'▧')}</span><span class="item-info"><strong>${esc(item.title)}</strong><small>${esc(item.creator||'Unknown creator')} · ${esc(stamp)}${time} · ${modeName(item.analysis_mode)}</small></span><span class="status ${esc(item.status)}">${esc((labels[item.status]||item.status) + position)}</span><span class="item-arrow">↗</span></button>`;
+  return `<span class="status ${esc(item.status)}">${esc((labels[item.status] || item.status) + position)}</span>`;
+}
+
+function itemRow(item) {
+  return `<button type="button" class="item-row" data-item="${esc(item.id)}"><span class="item-info"><strong>${esc(item.title)}</strong><small>${itemMetadata(item)}</small></span>${itemStatus(item)}</button>`;
 }
 
 function wireItems(parent) {
@@ -211,23 +225,38 @@ function renderLists() {
   renderArchive();
   renderQueue();
   $('#alert-count').textContent = state.events.filter(e => !e.seen).length;
-  $('#alerts-list').innerHTML = state.events.length ? state.events.map(e => {
-    const item = items.find(i => i.id === e.item_id);
-    return `<button class="item-row event-row ${e.seen?'':'unread'}" data-item="${esc(e.item_id)}"><span class="item-symbol">${['failed','interrupted','export_error','waiting_login'].includes(e.kind)?'!':'✓'}</span><span class="item-info"><strong>${esc(e.message)}</strong><small>${esc(item?.title||'Analysis')} · ${date(e.created_at)}</small></span><span class="item-arrow">↗</span></button>`;
-  }).join('') : empty('No notifications yet.', 'Status updates will appear here.');
-  wireItems($('#alerts-list'));
+  renderNotifications(items);
   $('#trash-items').innerHTML = state.trash.length ? state.trash.map(i =>
-    `<div class="trash-row"><span class="item-symbol">⌫</span><strong>${esc(i.title)}</strong><button class="button secondary" data-restore="${esc(i.id)}">Restore</button></div>`
+    `<div class="trash-row"><span class="item-symbol" aria-hidden="true"><svg class="nav-icon"><use href="/static/icons.svg#trash"/></svg></span><div class="item-info"><strong>${esc(i.title)}</strong><small>Removed ${esc(date(i.deleted_at))}</small></div><button type="button" class="button primary" data-restore="${esc(i.id)}" aria-label="Restore ${esc(i.title)}">Restore</button></div>`
   ).join('') : empty('The trash is empty.', 'Analyses removed from the archive will appear here.');
   document.querySelectorAll('[data-restore]').forEach(b => b.addEventListener('click', async () => {
     try {
-      await api('/api/items/' + b.dataset.restore + '/restore', {});
-      await refresh();
-      toast('Analysis restored.');
+      await restoreAnalysis(b.dataset.restore);
     } catch (error) {
       toast(error.message);
     }
   }));
+}
+
+function renderNotifications(items) {
+  const alerts = $('#alerts-list');
+  const byId = new Map(items.map(item => [item.id, item]));
+  const groups = new Map([['Needs attention', []], ['Completed', []], ['Activity', []]]);
+  for (const event of state.events) {
+    const warning = ['failed', 'interrupted', 'export_error', 'waiting_login'].includes(event.kind);
+    const finished = ['completed', 'review'].includes(event.kind);
+    groups.get(warning ? 'Needs attention' : finished ? 'Completed' : 'Activity').push(
+      `<button type="button" class="item-row event-row ${event.seen ? '' : 'unread'}" data-item="${esc(event.item_id)}">
+        <span class="item-symbol" aria-hidden="true">${warning ? '!' : finished ? '✓' : '·'}</span>
+        <span class="item-info"><strong>${esc(event.message)}</strong><small>${esc(byId.get(event.item_id)?.title || 'Analysis')} · ${esc(date(event.created_at))}</small></span>
+      </button>`
+    );
+  }
+  alerts.innerHTML = state.events.length ? [...groups].filter(([, rows]) => rows.length).map(([title, rows]) =>
+    `<section class="event-group"><h2>${title}</h2><div class="item-list">${rows.join('')}</div></section>`
+  ).join('') : empty('No notifications yet.', 'Status updates will appear here.');
+  $('#mark-seen').disabled = !state.events.some(event => !event.seen);
+  wireItems(alerts);
 }
 
 const archiveActions = {
@@ -237,27 +266,38 @@ const archiveActions = {
 
 function archiveRow(item) {
   const action = archiveActions[item.status];
-  if (!action) return itemRow(item);
-  const [command, label] = action;
-  return `<div class="archive-entry">
-    ${itemRow(item)}
-    <button type="button" class="button secondary archive-action" data-job-id="${esc(item.id)}"
-      data-job-action="${command}" aria-label="${label} ${esc(item.title)}">${label}</button>
-  </div>`;
+  const source = item.source_kind === 'file' ? 'Video file' : platformName(item);
+  const topic = item.topics?.find(Boolean);
+  return `<article class="archive-entry">
+    <div class="archive-card-meta"><span>${esc(topic || source)}</span>${itemStatus(item)}</div>
+    <h2>${esc(item.title)}</h2>
+    <p>${itemMetadata(item)}${topic ? ' · ' + esc(source) : ''}</p>
+    <div class="archive-card-actions">
+      <button type="button" class="button ghost" data-item="${esc(item.id)}" aria-label="Open ${esc(item.title)}">Open</button>
+      ${action ? `<button type="button" class="button secondary" data-job-id="${esc(item.id)}"
+        data-job-action="${action[0]}" aria-label="${action[1]} ${esc(item.title)}">${action[1]}</button>` : ''}
+    </div>
+  </article>`;
 }
 
 function renderArchive() {
+  if (!archiveLoaded) return;
   const query = $('#search').value.toLowerCase().trim(),
     filter = $('#status-filter').value;
   const items = state.items.filter(i => {
-    const match = (`${i.title} ${i.creator} ${i.preview} ${(i.topics||[]).join(' ')}`).toLowerCase()
+    const source = i.source_kind === 'file' ? 'Video file' : platformName(i);
+    const match = (`${i.title} ${i.creator} ${source} ${i.preview} ${(i.topics||[]).join(' ')}`).toLowerCase()
       .includes(query);
     return match && (filter === 'all' || i.status === filter || (filter === 'active' && processingStates.includes(i.status)) || (filter === 'problem' && ['failed', 'interrupted', 'waiting_login'].includes(i.status)));
   });
   const archive = $('#archive-items');
-  archive.innerHTML = items.length ? items.map(archiveRow).join('') : empty(query ?
-    'No matching analyses.' : 'Your archive is empty.', query ?
-    'Try a different title, creator or topic.' : 'Add a video to get started.');
+  archive.setAttribute('aria-busy', 'false');
+  const restricted = Boolean(query) || filter !== 'all';
+  archive.innerHTML = items.length ? items.map(archiveRow).join('') : empty(restricted ?
+    'No matching analyses.' : 'Your archive is empty.', restricted ?
+    'Try changing the search or status filter.' : 'Add a video to get started.');
+  const count = `${items.length} ${items.length === 1 ? 'analysis' : 'analyses'}`;
+  if ($('#archive-results').textContent !== count) $('#archive-results').textContent = count;
   wireItems(archive);
   wireJobControls(archive);
 }
@@ -267,7 +307,9 @@ function wireJobControls(root) {
     pause: 'Pause requested.',
     resume: 'Analysis added back to the queue.',
     prioritize: 'Analysis moved to the top of the queue.',
-    cancel: 'Cancellation requested.'
+    cancel: 'Cancellation requested.',
+    retry: 'Analysis added back to the queue.',
+    'remove-from-queue': 'Video moved to Trash.'
   };
   root.querySelectorAll('[data-job-action]').forEach(button => {
     const {jobAction, jobId} = button.dataset;
@@ -278,7 +320,8 @@ function wireJobControls(root) {
       button.disabled = true;
       try {
         await api('/api/items/' + encodeURIComponent(jobId) + '/' + jobAction, {});
-        toast(messages[jobAction]);
+        toast(messages[jobAction], jobAction === 'remove-from-queue' ? jobId : undefined);
+        if (jobAction === 'remove-from-queue' && activeDetail === jobId) location.hash = 'queue';
         await refresh();
       } catch (error) {
         toast(error.message);
@@ -304,20 +347,44 @@ function moveToTopButton(item) {
     data-job-action="prioritize" aria-label="Move ${esc(item.title)} to the top of the queue">Move to top</button>`;
 }
 
-function animateQueueProgress(previous, current) {
-  if (!previous || !current || previous.dataset.runningId !== current.dataset.runningId ||
-      previous.value >= current.value || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const target = current.value;
-  const start = previous.value;
-  const began = performance.now();
-  current.value = start;
-  function frame(stamp) {
-    if (!current.isConnected) return;
-    const fraction = Math.min(1, (stamp - began) / 450);
-    current.value = start + (target - start) * fraction;
-    if (fraction < 1) requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
+const queuePhases = [
+  ['Retrieve', ['queued', 'preparation', 'download', 'read']],
+  ['Read media', ['audio', 'frames', 'vision', 'audio_filter']],
+  ['Summarize', ['summary']],
+  ['Save', ['saving']]
+];
+
+function queuePhaseRail(item, phase, percent) {
+  const active = queuePhases.findIndex(([, stages]) => stages.includes(item.stage));
+  return `<div class="queue-progress">
+    <ol class="queue-phases" aria-label="Analysis phases">
+      ${queuePhases.map(([label], index) => `<li${index === active ? ' aria-current="step"' :
+        index < active ? ' class="done"' : ''}>${label}</li>`).join('')}
+    </ol>
+    <progress class="visually-hidden" max="100" value="${percent}" aria-label="Estimated analysis progress" aria-valuetext="${percent}% · ${esc(phase)}"></progress>
+    <span class="queue-estimate" aria-hidden="true" title="Estimated progress">≈${percent}%</span>
+  </div>`;
+}
+
+function renderQueueFailures() {
+  const failures = state.items.filter(item => item.status === 'failed').slice(0, 3);
+  $('#queue-attention').classList.toggle('hidden', !failures.length);
+  const list = $('#queue-failures');
+  list.innerHTML = failures.map(item => {
+    const id = esc(item.id);
+    const fallback = item.source_kind === 'link' ? 'Check the link and retry, or use a local video file.' :
+      'Check that the video opens, then retry the analysis.';
+    return `<article class="queue-entry queue-failure">
+      <div class="item-info">
+        <button type="button" class="queue-item-link" data-item="${id}"><strong>${esc(item.title)}</strong></button>
+        <p>${esc(failureHints[item.failure_code] || fallback)}</p>
+        <details><summary>Technical details</summary><p>${esc(item.message || 'Analysis failed.')}</p></details>
+      </div>
+      <button type="button" class="button secondary queue-action" data-job-id="${id}" data-job-action="retry" aria-label="Retry ${esc(item.title)}">Retry</button>
+    </article>`;
+  }).join('');
+  wireItems(list);
+  wireJobControls(list);
 }
 
 function renderQueue() {
@@ -333,11 +400,9 @@ function renderQueue() {
     login.length ? 'Waiting posts return to the queue after sign-in.' :
     'The queue is ready. You can add several links or files at once.';
   const queue = $('#queue-items');
-  const previousBar = queue.querySelector('progress[data-running-id]');
   queue.innerHTML = [...active, ...waiting, ...paused, ...login].map(item => {
     const running = item.status === 'running';
     const id = esc(item.id);
-    const inProgress = running || pausedStates.includes(item.status);
     const phase = analysisPhase(item);
     const label = running ? phase : item.status === 'queued' ? 'Waiting' : labels[item.status];
     const percent = Math.min(99, Math.max(0, Math.round(Number(item.progress) || 0)));
@@ -350,21 +415,21 @@ function renderQueue() {
         <button class="queue-item-link" type="button" data-item="${id}">
           <strong>${esc(item.title)}</strong><small>${esc(label)} · ${modeName(item.analysis_mode)}</small>
         </button>
-        ${inProgress ? `<span class="queue-progress">
-          <progress max="100" value="${percent}" ${running?`data-running-id="${id}"`:''} aria-label="Estimated analysis progress" aria-valuetext="${percent}% · ${esc(phase)}">${percent}%</progress>
-          <span title="Estimated progress">≈${percent}%</span>
-        </span>` : ''}
       </div>
-      ${running ? timerHTML(item) : ''}
-      ${running ? `<button class="button secondary queue-action" data-job-id="${id}" data-job-action="pause">Pause</button>` : ''}
-      ${item.status === 'paused' ? `<button class="button secondary queue-action" data-job-id="${id}" data-job-action="resume">Resume</button>` : ''}
-      ${moveToTopButton(item)}
-      ${running || item.status === 'queued' ? `<button class="queue-remove" data-job-id="${id}" data-job-action="cancel" aria-label="${running ? 'Cancel analysis' : 'Remove from queue'}">×</button>` : ''}
+      <div class="queue-controls">
+        ${running ? timerHTML(item) : ''}
+        ${running ? `<button type="button" class="button secondary queue-action" data-job-id="${id}" data-job-action="pause">Pause</button>` : ''}
+        ${item.status === 'paused' ? `<button type="button" class="button secondary queue-action" data-job-id="${id}" data-job-action="resume">Resume</button>` : ''}
+        ${moveToTopButton(item)}
+        ${running ? `<button type="button" class="button ghost queue-action" data-job-id="${id}" data-job-action="cancel">Cancel</button>` : ''}
+        ${item.status === 'queued' ? `<button type="button" class="button ghost queue-action" data-job-id="${id}" data-job-action="remove-from-queue" aria-label="Remove ${esc(item.title)} from the queue">Remove</button>` : ''}
+      </div>
+      ${running ? queuePhaseRail(item, phase, percent) : ''}
     </div>`;
   }).join('') || empty('No videos in the queue.', 'Add a link or file to start an analysis.');
-  animateQueueProgress(previousBar, queue.querySelector('progress[data-running-id]'));
   wireItems(queue);
   wireJobControls(queue);
+  renderQueueFailures();
   updateTimers();
 }
 
@@ -384,6 +449,7 @@ async function refresh() {
   polling = true;
   try {
     state = await api('/api/state');
+    archiveLoaded = true;
     document.querySelector('.offline-banner')?.remove();
     renderEngine();
     const signature = JSON.stringify([state.items, state.events, state.trash, state.queue]);
@@ -443,8 +509,17 @@ function route() {
     'settings'
   ].includes(hash) ? hash : 'home');
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('hidden', v.id !== 'view-' + page));
-  document.querySelectorAll('[data-nav]').forEach(a => a.classList.toggle('active', a.dataset.nav === (
-    page === 'detail' ? 'archive' : page)));
+  document.querySelectorAll('[data-nav]').forEach(link => {
+    const selected = link.dataset.nav === (page === 'detail' ? 'archive' : page);
+    link.classList.toggle('active', selected);
+    if (selected) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  if (page === 'home' || page === 'queue') {
+    const mount = $('#' + page + '-capture');
+    const capture = $('#capture-card');
+    if (capture.parentElement !== mount) mount.append(capture);
+  }
   $('#page-label').textContent = {
     home: 'New analysis',
     queue: 'Queue',
@@ -474,6 +549,7 @@ function setInputMode(mode) {
   inputMode = mode;
   for (const tab of ['link', 'file']) {
     $('#tab-' + tab).setAttribute('aria-selected', String(tab === mode));
+    $('#tab-' + tab).tabIndex = tab === mode ? 0 : -1;
     $('#panel-' + tab).classList.toggle('hidden', tab !== mode);
   }
 }
@@ -529,18 +605,23 @@ $('#capture-form').addEventListener('submit', async event => {
   const message = $('#capture-message');
   message.classList.remove('error');
   message.textContent = '';
+  const source = inputMode;
   const links = extractLinks($('#video-url').value);
-  if (inputMode === 'link' && !links.length) {
+  if (source === 'link' && !links.length) {
     message.textContent = 'Paste at least one valid TikTok or Instagram link.';
+    message.classList.add('error');
+    $('#video-url').focus();
     return;
   }
-  if (inputMode === 'file' && !selectedFiles.length) {
+  if (source === 'file' && !selectedFiles.length) {
     message.textContent = 'Choose at least one video file.';
+    message.classList.add('error');
+    $('#video-file').focus();
     return;
   }
   busy = true;
   renderEngine();
-  const inputs = inputMode === 'link' ? links : [...selectedFiles];
+  const inputs = source === 'link' ? links : [...selectedFiles];
   const description = $('#video-description').value.trim();
   if (description && inputs.length > 1) {
     busy = false;
@@ -549,9 +630,7 @@ $('#capture-form').addEventListener('submit', async event => {
       'Select one video to add a description now. You can edit each description later.';
     return;
   }
-  let added = 0,
-    duplicates = [],
-    errors = [];
+  const addedIds = [], duplicates = [], errors = [];
   try {
     for (let index = 0; index < inputs.length; index++) {
       try {
@@ -560,7 +639,7 @@ $('#capture-form').addEventListener('submit', async event => {
           analysis_mode: $('#analysis-mode').value,
           description
         };
-        if (inputMode === 'link') {
+        if (source === 'link') {
           payload.url = inputs[index];
           message.textContent = `Adding to queue · ${index+1} of ${inputs.length}`;
         } else {
@@ -574,12 +653,12 @@ $('#capture-form').addEventListener('submit', async event => {
         }
         const result = await api('/api/jobs', payload);
         if (result.duplicate) duplicates.push(result.item);
-        else added++;
+        else addedIds.push(result.item.id);
       } catch (error) {
         errors.push(error.message);
       }
     }
-    if (added) {
+    if (addedIds.length) {
       $('#video-description').value = '';
       $('#video-url').value = '';
       $('#creator').value = '';
@@ -588,9 +667,6 @@ $('#capture-form').addEventListener('submit', async event => {
       $('#file-label').textContent = 'Drop your videos here';
       replacementItem = null;
       location.hash = 'queue';
-      toast(
-        `${added} ${added===1?'video added':'videos added'} to the queue.${duplicates.length?' '+duplicates.length+' already in the archive.':''}`
-      );
     } else if (duplicates.length === 1) showDuplicate(duplicates[0]);
     else if (duplicates.length) toast('These videos are already in the archive.');
     if (errors.length) {
@@ -598,6 +674,12 @@ $('#capture-form').addEventListener('submit', async event => {
       message.classList.add('error');
     }
     await refresh();
+    if (addedIds.length) {
+      const position = addedIds.length === 1 ? state.items.find(item => item.id === addedIds[0])?.queue_position : null;
+      const confirmation = position ? `Added to the queue at #${position}.` :
+        `${addedIds.length} ${addedIds.length === 1 ? 'video added' : 'videos added'} to the queue.`;
+      toast(confirmation + (duplicates.length ? ` ${duplicates.length} already in the archive.` : ''));
+    }
   } finally {
     busy = false;
     renderEngine();
@@ -643,7 +725,7 @@ async function showDetail(id) {
   if (/^https?:\/\//i.test(videoUrl)) html +=
     `<div class="detail-actions"><a class="button secondary" href="${esc(videoUrl)}" target="_blank" rel="noopener noreferrer">Open original video ↗</a></div>`;
   if (processing && !paused) html +=
-    `<div class="result-card"><div class="progress-header"><h2>${item.status==='queued'?`Queue position ${item.queue_position?'#'+esc(item.queue_position):'—'}`:esc(analysisPhase(item))}</h2>${item.status==='running'?timerHTML(item):'<span class="status queued">Waiting</span>'}</div><progress class="progress-track" max="100" value="${Number(item.progress)||0}" aria-label="Estimated analysis progress"></progress><p>${item.status==='queued'?'The timer starts when this video begins processing.':'You can add more videos while the analysis runs.'}</p><div class="detail-actions">${moveToTopButton(item)}<button class="button secondary" data-job-id="${esc(id)}" data-job-action="cancel">${item.status==='queued'?'Remove from queue':'Cancel analysis'}</button>${item.status === 'running' ? `<button class="button secondary" data-job-id="${esc(id)}" data-job-action="pause">Pause</button>` : ''}<a class="button ghost" href="#queue">Open queue ↗</a></div></div>`;
+    `<div class="result-card${item.status === 'running' ? ' current-analysis' : ''}"><div class="progress-header"><h2>${item.status==='queued'?`Queue position ${item.queue_position?'#'+esc(item.queue_position):'—'}`:esc(analysisPhase(item))}</h2>${item.status==='running'?timerHTML(item):'<span class="status queued">Waiting</span>'}</div><progress class="progress-track" max="100" value="${Number(item.progress)||0}" aria-label="Estimated analysis progress"></progress><p>${item.status==='queued'?'The timer starts when this video begins processing.':'You can add more videos while the analysis runs.'}</p><div class="detail-actions">${moveToTopButton(item)}<button class="button secondary" data-job-id="${esc(id)}" data-job-action="${item.status === 'queued' ? 'remove-from-queue' : 'cancel'}">${item.status==='queued'?'Remove from queue':'Cancel analysis'}</button>${item.status === 'running' ? `<button class="button secondary" data-job-id="${esc(id)}" data-job-action="pause">Pause</button>` : ''}<a class="button ghost" href="#queue">Open queue ↗</a></div></div>`;
   if (paused) html +=
     `<div class="result-card"><h2>${labels[item.status]}</h2><p>Resuming starts the analysis again using any saved media.</p>${item.status === 'paused' ? `<div class="detail-actions"><button class="button primary" data-job-id="${esc(id)}" data-job-action="resume">Resume analysis</button></div>` : ''}</div>`;
   if (item.finished_at || r?.processing_seconds) html +=
@@ -967,8 +1049,12 @@ $('#telegram-disconnect').addEventListener('click', event => telegramAction(even
 
 $('#engine-status').addEventListener('click', () => location.hash = 'settings');
 $('#mark-seen').addEventListener('click', async () => {
-  await api('/api/events/seen', {});
-  await refresh();
+  try {
+    await api('/api/events/seen', {});
+    await refresh();
+  } catch (error) {
+    toast(error.message);
+  }
 });
 $('#search').addEventListener('input', renderArchive);
 $('#status-filter').addEventListener('change', renderArchive);
@@ -986,6 +1072,13 @@ if (windows) {
 $('#analysis-mode').addEventListener('change', explainMode);
 document.querySelectorAll('[data-input]').forEach(b => b.addEventListener('click', () => setInputMode(b
   .dataset.input)));
+$('.tabs').addEventListener('keydown', event => {
+  const next = {ArrowLeft: 'link', ArrowRight: 'file', Home: 'link', End: 'file'}[event.key];
+  if (!next) return;
+  event.preventDefault();
+  setInputMode(next);
+  $('#tab-' + next).focus();
+});
 $('#video-file').addEventListener('change', e => setFiles(e.target.files));
 $('#dropzone').addEventListener('dragover', e => {
   e.preventDefault();

@@ -53,6 +53,27 @@ class QueueTrashTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.store.restore(item["id"])
 
+    def test_waiting_video_can_be_trashed_and_restored_at_end_of_queue(self):
+        first, _ = self.store.add(source_kind="file", title="First")
+        second, _ = self.store.add(source_kind="file", title="Second")
+        model = SimpleNamespace(status={"ready": True, "state": "ready"}, paths={}, stop=lambda: None)
+        worker = Worker(self.root, self.store, model, lambda: {"queue_paused": True})
+        try:
+            self.assertTrue(worker.move_to_front(second["id"]))
+            self.assertTrue(worker.trash_queued(second["id"]))
+            self.assertFalse(worker.trash_queued(second["id"]))
+            self.assertEqual(self.store.queued_ids(), [first["id"]])
+            self.assertNotIn(second["id"], worker.cancel_flags)
+            restored = worker.restore_queued(second["id"])
+            self.assertEqual(restored["status"], "queued")
+            self.assertEqual(self.store.queued_ids(), [first["id"], second["id"]])
+            self.assertIn(second["id"], worker.cancel_flags)
+            self.store.update(first["id"], status="running")
+            self.assertFalse(worker.trash_queued(first["id"]))
+            self.assertIsNone(self.store.get(first["id"])["deleted_at"])
+        finally:
+            worker.stop()
+
     def test_previous_analysis_time_survives_retry_and_is_backfilled_for_saved_results(self):
         item, _ = self.store.add(source_kind="file", title="Video")
         self.store.complete(item["id"], {"title": "Risultato", "warnings": ["Avviso"]})

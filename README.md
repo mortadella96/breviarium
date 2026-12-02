@@ -19,9 +19,17 @@ contains. External research and fact-checking are outside its scope.
 - Shows elapsed time, progress and notifications. You can pause, retry, remove
   and restore analyses.
 
-Analysis runs locally on macOS and Windows. An internet connection is required
-to install components and retrieve media and metadata from TikTok or Instagram.
-Session cookies, videos, analyses and vaults stay outside the repository.
+Each installation runs its own models and a local web interface on
+`127.0.0.1:8765`. Open that address on the computer running Breviarium.
+On macOS, the archive lives in the extracted folder's `data/` directory.
+On Windows, it lives in `%LOCALAPPDATA%\breviarium\data`. Notes are exported
+to the Obsidian vault you select on that computer.
+
+An internet connection is needed to install components and retrieve TikTok or
+Instagram media. After setup, local video files can be analyzed offline.
+Telegram is optional and uses the bot you configure to receive links and
+send updates. Session cookies, videos, analyses and vaults stay outside the
+repository.
 
 ## Choose your system
 
@@ -49,9 +57,13 @@ The estimate uses recent local timings from the same analysis mode when availabl
 It can advance slowly between engine updates, then waits for the next confirmed
 step. Analysis reaches 100% after the result is saved.
 
-Waiting videos show their position in Queue, Archive and the analysis detail.
-Choose **Move to top** in Queue or in the detail to run a video next. The
-current analysis continues and the new order survives a restart.
+Add videos from **New analysis** or directly from **Queue**. Waiting videos show
+their position in Queue, Archive and the analysis detail. Choose **Move to top**
+to run a video next, or **Remove** to move a waiting video to Trash. Choose
+**Undo** or **Restore** to put it back at the end of the queue.
+
+**Archive** displays text cards. Open a note to see its captured frames and
+source references.
 
 Use **Pause** in Archive or Queue to pause a running analysis. Its paused state
 survives a restart. **Resume** queues a new attempt using available downloaded
